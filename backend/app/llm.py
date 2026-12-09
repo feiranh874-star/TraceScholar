@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 import certifi
 
 from app.models import RetrievalEvidenceRecord
+from app.model_transport import open_model_request
 
 
 class LLMServiceError(RuntimeError):
@@ -146,11 +147,11 @@ def complete_messages(messages: list[dict[str, str]], *, base_url: str, api_key:
     )
     try:
         context = ssl.create_default_context(cafile=certifi.where())
-        with urllib.request.urlopen(request, timeout=timeout_seconds, context=context) as response:
+        with open_model_request(request, timeout=timeout_seconds, context=context) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if exc.code in {401, 403}:
-            raise LLMServiceError("模型服务拒绝了 API Key，请在 .env 中检查密钥。") from exc
+            raise LLMServiceError("模型服务拒绝了 API Key，请在本地模型设置中检查密钥。") from exc
         if exc.code == 429:
             raise LLMServiceError("模型服务调用过于频繁，请稍后重试。") from exc
         status = 504 if exc.code in {408, 504} else 502

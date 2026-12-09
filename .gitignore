@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+model-settings.local.json
+.models-*
 
 # Python
 __pycache__/

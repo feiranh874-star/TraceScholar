@@ -26,6 +26,8 @@ from app.research_extensions import router as extensions_router
 from app.tracking import router as tracking_router
 from app.organizer import router as organizer_router
 from app.vision import router as vision_router
+from app.local_settings import router as settings_router, LocalModels
+from dataclasses import replace
 
 
 def health() -> dict[str, str]:
@@ -52,11 +54,17 @@ def frontend_reader(paper_id: UUID) -> FileResponse:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.validate()
+    if settings.is_demo:
+        # Old cloud environment keys must not enable paid requests in demo mode.
+        settings = replace(settings, llm_api_key="", vision_api_key="")
+    from app import papers
+    local_models = LocalModels(settings, papers.DATA_DIR / "model-settings.local.json")
+    settings = local_models.settings
     @asynccontextmanager
     async def lifespan(_app):
         from app.tracking import start
         stop = threading.Event()
-        thread = start(stop)
+        thread = None if settings.is_demo else start(stop)
         try:
             yield
         finally:
@@ -71,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.enable_api_docs else None,
     )
     application.state.settings = settings
+    application.state.local_models = local_models
     application.add_middleware(DemoGuardMiddleware, settings=settings)
     application.add_api_route("/health", health, tags=["system"])
     application.include_router(papers_router)
@@ -80,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(library_router)
     application.include_router(charts_router)
     application.include_router(discovery_router)
+    application.include_router(settings_router)
     for router in (analysis_router, operations_router, jobs_router, tools_router, extensions_router, tracking_router, organizer_router, vision_router):
         application.include_router(router)
     if ASSETS_DIR.exists():
@@ -87,6 +97,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_api_route("/", frontend_home, include_in_schema=False)
     application.add_api_route("/reader/{paper_id}", frontend_reader, include_in_schema=False)
     application.add_api_route('/workspace', lambda: FileResponse(FRONTEND_DIR/'workspace.html'), include_in_schema=False)
+    application.add_api_route('/settings', lambda: FileResponse(FRONTEND_DIR/'settings.html'), include_in_schema=False)
+    application.add_api_route('/local-guide', lambda: FileResponse(FRONTEND_DIR/'local-guide.html'), include_in_schema=False)
     return application
 
 

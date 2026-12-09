@@ -138,7 +138,7 @@
       if (!active()) return;
       if (cache.result) show(cache.result);
       button.disabled = !config.configured;
-      status.textContent = config.configured ? (hasResult ? '已读取保存结果，没有调用模型。' : '接口已配置。点击按钮开始识别当前一页。') : '尚未配置视觉接口；请在本机 .env 填写 VISION_API_KEY 后重启。';
+      status.textContent = config.configured ? (hasResult ? '已读取保存结果，没有调用模型。' : '接口已配置。点击按钮开始识别当前一页。') : '尚未配置视觉接口；请在本地页面顶部的“模型设置”中填写。';
       const running = jobs.items.find(j => j.kind === 'vision' && j.paper_ids.includes(paperId) && j.payload.page === number && ['running','queued'].includes(j.status));
       if (running) { button.disabled = true; poll(running.id); }
     }).catch(error => { if (active()) status.textContent = error.message + ' 请重新打开本页图表。'; });

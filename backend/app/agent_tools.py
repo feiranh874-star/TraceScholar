@@ -19,6 +19,7 @@ from app.research import _answer_with_evidence
 from app.discovery import search,SearchRequest
 from app.document_ops import version_diff,Versions
 from app.library_tools import citation_graph,Selection
+from app.model_transport import open_model_request
 
 router=APIRouter(prefix='/api/research',tags=['tool-agent'])
 _SLOT=threading.BoundedSemaphore(1)
@@ -48,7 +49,7 @@ def turn(messages,tools,settings):
     req=urllib.request.Request(settings.llm_base_url.rstrip('/')+'/chat/completions',data=payload,
                               headers={'Authorization':'Bearer '+settings.llm_api_key,'Content-Type':'application/json'})
     try:
-        with urllib.request.urlopen(req,timeout=settings.llm_timeout_seconds,context=ssl.create_default_context(cafile=certifi.where())) as response:
+        with open_model_request(req,timeout=settings.llm_timeout_seconds,context=ssl.create_default_context(cafile=certifi.where())) as response:
             raw=response.read(2*1024*1024+1)
         if len(raw)>2*1024*1024:raise ValueError()
         data=json.loads(raw);message=data['choices'][0]['message']

@@ -20,6 +20,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app import jobs, ocr, papers
+from app.model_transport import open_model_request
 
 router = APIRouter(prefix='/api', tags=['vision'])
 PROMPT_VERSION = 1
@@ -112,12 +113,12 @@ Describe only visible diagrams, not unsupported conclusions. Use empty lists whe
 
 def require_config(settings):
     if not settings.vision_api_key:
-        raise HTTPException(503, '尚未配置视觉接口。请在本机 .env 填写 VISION_API_KEY 后重启服务。')
+        raise HTTPException(503, '尚未配置视觉接口。请打开本地模型设置，填写视觉模型信息。')
     url = urlsplit(settings.vision_base_url)
     if url.scheme != 'https' or url.hostname != 'ark.cn-beijing.volces.com' or url.username or url.password or url.query or url.fragment or url.path.rstrip('/') != '/api/v3':
         raise HTTPException(503, '视觉接口地址应为 https://ark.cn-beijing.volces.com/api/v3。')
     if not settings.vision_model:
-        raise HTTPException(503, '请配置 VISION_MODEL。')
+        raise HTTPException(503, '请在本地模型设置中填写视觉模型名称。')
 
 
 def parse_response(result):
@@ -172,11 +173,15 @@ def recognize(image: bytes, settings):
             {'type': 'input_text', 'text': PROMPT},
         ]}],
     }
+    return parse_response(send_request(payload, settings))
+
+
+def send_request(payload, settings):
     request = urllib.request.Request(settings.vision_base_url.rstrip('/') + '/responses',
         data=json.dumps(payload, ensure_ascii=False).encode(), method='POST',
         headers={'Authorization': 'Bearer ' + settings.vision_api_key, 'Content-Type': 'application/json'})
     try:
-        with urllib.request.urlopen(request, timeout=settings.vision_timeout_seconds,
+        with open_model_request(request, timeout=settings.vision_timeout_seconds,
                 context=ssl.create_default_context(cafile=certifi.where())) as response:
             raw = response.read(MAX_RESPONSE + 1)
         if len(raw) > MAX_RESPONSE:
@@ -193,7 +198,24 @@ def recognize(image: bytes, settings):
         raise RuntimeError('视觉接口连接失败或超时。本次未保存结果；重新识别可能产生额外用量。') from None
     except (ValueError, UnicodeDecodeError):
         raise RuntimeError('视觉接口返回无法解析的响应。') from None
-    return parse_response(result)
+    return result
+
+
+def test_connection(settings):
+    require_config(settings)
+    # Tiny synthetic image, never a user's paper, and a bounded output budget.
+    pixmap = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 64, 64), False)
+    pixmap.clear_with(255)
+    image = base64.b64encode(pixmap.tobytes('png')).decode('ascii')
+    payload = {'model': settings.vision_model, 'thinking': {'type': 'disabled'}, 'max_output_tokens': 32,
+               'input': [{'role': 'user', 'content': [
+                   {'type': 'input_image', 'image_url': 'data:image/png;base64,' + image},
+                   {'type': 'input_text', 'text': 'Reply with OK.'}]}]}
+    result = send_request(payload, settings)
+    text = ''.join(p.get('text', '') for item in result.get('output', []) if item.get('type') == 'message'
+                   for p in item.get('content', []) if p.get('type') == 'output_text')
+    if result.get('status') != 'completed' or not text.strip() or result.get('error'):
+        raise RuntimeError('视觉连接测试未收到完整响应。')
 
 
 def cache_path(paper_id, number):

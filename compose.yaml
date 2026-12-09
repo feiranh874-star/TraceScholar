@@ -8,6 +8,7 @@ services:
         required: false
     environment:
       APP_ENV: production
+      APP_MODE: demo
       ENABLE_API_DOCS: "false"
       STORAGE_DIR: /app/data
       PORT: "8000"

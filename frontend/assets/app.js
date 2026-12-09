@@ -172,7 +172,7 @@
     if (/page limit/i.test(value)) return "PDF 页数超过系统限制。";
     if (/too much extracted text/i.test(value)) return "PDF 提取出的文本量超过系统限制。";
     if (/Could not store/i.test(value)) return "文件保存失败，请联系管理员检查服务存储。";
-    if (/模型服务尚未配置|LLM_API_KEY/i.test(value)) return "模型服务尚未配置，请联系管理员设置接口信息。";
+    if (/模型服务尚未配置|LLM_API_KEY/i.test(value)) return "请在本地页面顶部的“模型设置”中配置文本模型。";
     if (/模型服务|模型返回|模型响应|连接模型/i.test(value)) return value;
     if ((status === 502 || status === 504) && /^(arXiv |论文搜索接口)/.test(value)) return value;
     if (status === 413) return "文件超过系统允许的处理范围。";
@@ -210,7 +210,7 @@
     try {
       const response = await fetch("/health", { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error("health check failed");
-      setApiState("is-online", "服务已连接", "演示账号共享资料库");
+      setApiState("is-online", "服务已连接", "科研资料服务");
     } catch (_error) {
       setApiState("is-offline", "服务未连接", "请启动后端服务");
     }

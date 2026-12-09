@@ -13,6 +13,8 @@
 !frontend/index.html
 !frontend/reader.html
 !frontend/workspace.html
+!frontend/settings.html
+!frontend/local-guide.html
 !frontend/assets/
 !frontend/assets/*.css
 !frontend/assets/*.js
