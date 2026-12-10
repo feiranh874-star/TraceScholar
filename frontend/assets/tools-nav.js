@@ -42,14 +42,11 @@
     button.onclick=()=>setCollapsed(!document.body.classList.contains('sidebar-is-collapsed'),true);
   }
   function navigation() {
-    const selected = current();
-    const groups = [...new Set(tools.map(t => t.group))];
-    return '<details class="tools-navigation" open><summary><span aria-hidden="true">◇</span>研究工具<span class="tools-nav-chevron" aria-hidden="true">⌄</span></summary><nav aria-label="研究工具"><a class="tools-catalog-link" href="/?view=tools" target="_blank" rel="noopener">全部工具 <span aria-hidden="true">↗</span></a>'+groups.map(group=>'<details class="tools-nav-group"'+(selected?.group===group?' open':'')+'><summary>'+group+'<span aria-hidden="true">⌄</span></summary><div class="tools-nav-group-links">'+tools.filter(t=>t.group===group).map(t=>selected?.id===t.id?'<span class="tools-nav-current" aria-current="page">'+t.name+'</span>':'<a href="'+href(t)+'" target="_blank" rel="noopener">'+t.name+'<span aria-hidden="true">↗</span></a>').join('')+'</div></details>').join('')+'</nav></details>';
+    return '<nav class="tools-navigation" aria-label="科研工具"><a class="nav-item research-tools-link" href="/?view=tools"><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a></nav>';
   }
   function mount() {
     document.querySelectorAll('[data-tools-navigation]').forEach(host => {
       host.innerHTML=navigation();
-      if(document.body.classList.contains('has-tool-sidebar') && matchMedia('(max-width:960px)').matches) host.querySelector('details').open=false;
     });
     document.querySelectorAll('[data-tools-catalog]').forEach(host => {
       host.innerHTML=[...new Set(tools.map(t=>t.group))].map(group=>'<section class="tool-catalog-group"><h3>'+group+'</h3><div class="tool-catalog-grid">'+tools.filter(t=>t.group===group).map(t=>'<a class="tool-catalog-card" href="'+href(t)+'" target="_blank" rel="noopener"><strong>'+t.name+'<span aria-hidden="true">↗</span></strong><p>'+esc(t.description)+'</p></a>').join('')+'</div></section>').join('');
@@ -65,7 +62,7 @@
     host.querySelector('.tool-grid').hidden=!focused;
     host.querySelectorAll('.tool-panel').forEach(card=>{card.hidden=!focused || !card.querySelector('#'+tool.control);});
     document.getElementById('toolPageTitle').textContent=focused?tool.name:'研究工具';
-    document.getElementById('toolPageDescription').textContent=focused?tool.description:'从左侧展开工具，或在下方选择。每个工具会在新标签页独立打开。';
+    document.getElementById('toolPageDescription').textContent=focused?tool.description:'在下方选择需要的工具，每个工具会在新标签页独立打开。';
     if(focused){
       if(tool.id==='online' && !document.getElementById('arxivQuery').value) document.getElementById('arxivQuery').value=new URLSearchParams(location.search).get('query')||'';
       document.getElementById('pageTitle').textContent=tool.name;

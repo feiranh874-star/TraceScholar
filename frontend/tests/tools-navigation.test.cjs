@@ -24,25 +24,26 @@ test('all tools have unique independently addressable pages and real controls',(
   if(tool.kind==='workspace')assert.ok(html.includes('data-panel="'+tool.panel+'"'));
  }
 });
-test('other tools open separately and the current tool does not link back to itself',()=>{
- const h=load('?tool=online');const host=cell();
- h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
- h.api.mount();
- assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,19);
- assert.ok(host.innerHTML.includes('rel="noopener"'));
- assert.ok(host.innerHTML.includes('<details'));
- assert.ok(host.innerHTML.includes('<span class="tools-nav-current" aria-current="page">在线找论文</span>'));
-});
-test('tool groups are independently collapsible and only the current group opens initially',()=>{
- for(const query of ['', '?tool=online', '?tool=references']){
+test('sidebar has a single direct link to the full catalog without dropdown menus',()=>{
+ for(const query of ['', '?view=tools', '?tool=online', '?tool=references']){
   const h=load(query),host=cell();
   h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
   h.api.mount();
-  const groups=[...host.innerHTML.matchAll(/<details class="tools-nav-group"( open)?><summary>([^<]+)/g)];
-  assert.equal(groups.length,5);
-  assert.equal(groups.filter(group=>group[1]).length,query?1:0);
-  if(query)assert.equal(groups.find(group=>group[1])[2],query.includes('online')?'查找与整理':'阅读与核对');
+  assert.equal((host.innerHTML.match(/<a /g)||[]).length,1);
+  assert.ok(host.innerHTML.includes('href="/?view=tools"'));
+  assert.ok(host.innerHTML.includes('研究工具'));
+  assert.ok(!host.innerHTML.includes('<details'));
+  assert.ok(!host.innerHTML.includes('<summary'));
+  assert.ok(!host.innerHTML.includes('target="_blank"'));
  }
+});
+test('the full catalog keeps all 19 individual tool links opening separately',()=>{
+ const h=load(),host=cell();
+ h.document.querySelectorAll=selector=>selector==='[data-tools-catalog]'?[host]:[];
+ h.api.mount();
+ assert.equal((host.innerHTML.match(/class="tool-catalog-card"/g)||[]).length,19);
+ assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,19);
+ for(const tool of h.api.tools)assert.ok(host.innerHTML.includes('href="'+h.api.href(tool)+'"'));
 });
 test('workspace pages show only their own cards and the required paper controls',()=>{
  const base=load();
