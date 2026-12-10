@@ -85,7 +85,7 @@
       if (!entry && active(current) && current.current_index === index) info.label = '正在解析';
       const paper = result?.paper_id;
       const matches = result?.conflict ? (result.matches || []).map(m => '<p>库内：' + esc(m.paper.filename) + ' · ' + esc(m.paper.version_label || '版本未知') + '</p>').join('') : '';
-      return '<article class="batch-file-result"><div class="batch-result-title"><strong>' + esc(name) + '</strong><span class="batch-result-badge ' + info.tone + '">' + info.label + '</span></div>' + (entry?.error ? '<p class="batch-file-error">' + esc(readableError(entry.error)) + '</p>' : '') + (result?.conflict ? '<div class="batch-conflict-copy">' + (result.recommendation === 'keep_existing_newer' ? '<p>库中已有新版，建议取消本篇导入。</p>' : '<p>发现相关论文，请选择保留两版或取消本篇导入。</p>') + matches + '</div><div class="batch-result-actions"><button type="button" class="secondary-button" data-batch-decision="keep_both" data-batch-index="' + index + '"' + (active(current) || resolving ? ' disabled' : '') + '>保留两个版本</button><button type="button" class="text-button" data-batch-decision="cancel" data-batch-index="' + index + '"' + (active(current) || resolving ? ' disabled' : '') + '>取消本篇导入</button></div>' : '') + (paper ? '<a href="/reader/' + encodeURIComponent(paper) + '?from=import" class="text-button">查看论文 ↗</a>' : '') + '</article>';
+      return '<article class="batch-file-result"><div class="batch-result-title"><strong>' + esc(name) + '</strong><span class="batch-result-badge ' + info.tone + '">' + info.label + '</span></div>' + (entry?.error ? '<p class="batch-file-error">' + esc(readableError(entry.error)) + '</p>' : '') + (result?.conflict ? '<div class="batch-conflict-copy">' + (result.recommendation === 'keep_existing_newer' ? '<p>库中已有新版，建议取消本篇导入。</p>' : '<p>发现相关论文，请选择保留两版或取消本篇导入。</p>') + matches + '</div><div class="batch-result-actions"><button type="button" class="secondary-button" data-batch-decision="keep_both" data-batch-index="' + index + '"' + (active(current) || resolving ? ' disabled' : '') + '>保留两个版本</button><button type="button" class="text-button" data-batch-decision="cancel" data-batch-index="' + index + '"' + (active(current) || resolving ? ' disabled' : '') + '>取消本篇导入</button></div>' : '') + (paper ? (window.TraceClassification?.summary(result) || '') : '') + (paper ? '<a href="/reader/' + encodeURIComponent(paper) + '?from=import" class="text-button">查看论文 ↗</a>' : '') + '</article>';
     }).join('');
     drawQueue();
   }
@@ -134,6 +134,7 @@
     const collection = callbacks.collection?.(); if (collection) body.append('collection_id', collection.id);
     uploading = true; drawQueue(); el('batchUploadProgress').hidden = false; el('batchUploadProgress').value = 0; el('batchUploadStatus').textContent = '正在准备上传…';
     try {
+      body.append('auto_classify', String(await window.TraceClassification.read()));
       current = await upload(body); remember(current.id); queue = []; el('batchNotes').value = '';
       el('batchUploadStatus').textContent = '文件已上传。逐篇处理状态和版本确认见下方；离开本页后也可以回来查看。';
       drawJob(); await refreshJob(current.id, true); await callbacks.reload(); await history();

@@ -159,6 +159,7 @@ def _public_paper(metadata: dict[str, Any], *, duplicate: bool = False) -> dict[
         "abstract": metadata.get("abstract"),
         "notes": metadata.get("notes", ""),
         "collection_ids": metadata.get("collection_ids", []),
+        "classification": metadata.get("classification"),
         "identifiers": identifiers,
         "arxiv_id": identifiers.get("arxiv_id"),
         "doi": identifiers.get("doi"),
@@ -253,8 +254,12 @@ def upload_paper(
     target_sha256: str = Form(default=""),
     notes: str = Form(default="", max_length=4000),
     collection_id: str = Form(default="", max_length=36),
+    auto_classify: bool | None = Form(default=None),
 ) -> dict[str, Any]:
     """Upload a PDF and persist extracted page text with 1-based page numbers."""
+
+    from app import classification
+    classify_enabled = auto_classify if isinstance(auto_classify, bool) else classification.enabled()
 
     # Internal batch/discovery callers omit the HTTP-only Form default.
     notes = notes.strip() if isinstance(notes, str) else ""
@@ -296,6 +301,11 @@ def upload_paper(
                         raise HTTPException(409, '论文任务正在运行，请完成后再收纳。')
                     duplicate['collection_ids'] = [*duplicate.get('collection_ids', []), collection_id]
                     jobs.atomic(_metadata_path(duplicate['paper_id']), duplicate)
+                if classify_enabled and not duplicate.get("classification"):
+                    if duplicate["paper_id"] in ocr._ACTIVE or jobs.busy(duplicate["paper_id"]):
+                        return JSONResponse(status_code=200, content=_public_paper(duplicate, duplicate=True))
+                    old_pages = [_read_metadata(p) or {} for p in sorted((_papers_dir() / duplicate["paper_id"] / "pages").glob("*.json"))]
+                    classification.safely_apply(duplicate, old_pages)
                 return JSONResponse(
                     status_code=status.HTTP_200_OK,
                     content=_public_paper(duplicate, duplicate=True),
@@ -405,6 +415,8 @@ def upload_paper(
                 except OSError:
                     shutil.rmtree(destination, ignore_errors=True)
                     raise
+            if classify_enabled:
+                classification.safely_apply(metadata, pages)
             result = _public_paper(metadata)
             result["replaced_paper_id"] = replacement["paper_id"] if replacement else None
             return result

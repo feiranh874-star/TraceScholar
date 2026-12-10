@@ -299,7 +299,7 @@
     return `
       <td><button class="table-paper" type="button" data-paper-id="${escapeHtml(paper.paper_id)}">
         <span class="table-paper-icon" aria-hidden="true">PDF</span>
-        <span class="table-paper-copy"><strong class="table-paper-title" title="${escapeHtml(paperTitle(paper))}">${escapeHtml(paperTitle(paper))}</strong><small class="table-paper-file">${escapeHtml(paper.filename)}${paperVersion(paper) ? ' · ' + escapeHtml(paperVersion(paper)) : ''}</small>${paper.notes ? `<small class="paper-note-preview">备注：${escapeHtml(paper.notes)}</small>` : ''}</span>
+        <span class="table-paper-copy"><strong class="table-paper-title" title="${escapeHtml(paperTitle(paper))}">${escapeHtml(paperTitle(paper))}</strong><small class="table-paper-file">${escapeHtml(paper.filename)}${paperVersion(paper) ? ' · ' + escapeHtml(paperVersion(paper)) : ''}</small>${paper.classification ? `<small class="classification-result">${escapeHtml(window.TraceClassification.message(paper.classification))}</small>` : ''}${paper.notes ? `<small class="paper-note-preview">备注：${escapeHtml(paper.notes)}</small>` : ''}</span>
       </button></td>
       <td><span class="table-paper-authors" title="${escapeHtml(paperAuthor(paper))}">${escapeHtml(paperAuthor(paper))}</span></td>
       <td class="table-nowrap">${paper.page_count} 页</td>
@@ -970,7 +970,7 @@
         <div class="result-copy">
           <span class="section-kicker">${paper.duplicate ? "已识别重复文件" : "导入成功"}</span>
           <h3>${escapeHtml(paperTitle(paper))}</h3>
-          <p>${duplicateText}</p>
+          <p>${duplicateText}</p>${window.TraceClassification?.summary(paper) || ""}
           <div class="result-meta"><span>${paper.page_count} 页</span>${paperVersion(paper) ? `<span>${escapeHtml(paperVersion(paper))}</span>` : ""}<span class="status-badge ${status.className}">${status.label}</span></div>
           <div class="result-actions"><button class="primary-button" type="button" data-result-open="${escapeHtml(paper.paper_id)}">查看原文</button><button class="secondary-button" type="button" data-result-library>返回论文库</button><button class="text-button" type="button" data-upload-again>继续导入</button></div>
         </div>
@@ -1015,6 +1015,7 @@
     state.uploading = true;
     navigateTo("import");
     showUploadProgress(file);
+    const savedAutoClassify = state.pendingUpload?.autoClassify;
     const savedNotes = state.pendingUpload?.notes;
     const collection = state.pendingUpload ? state.pendingUpload.collection : state.importCollection;
     state.pendingUpload = null;
@@ -1030,11 +1031,13 @@
     }
 
     try {
+      const autoClassify = savedAutoClassify ?? await window.TraceClassification.read();
+      formData.append("auto_classify", String(autoClassify));
       const response = await fetch("/api/papers", { method: "POST", body: formData });
       if (response.status === 409 && !decision.action) {
         const conflict = await response.json();
         if (conflict.conflict) {
-          state.pendingUpload = { file, conflict, notes, collection };
+          state.pendingUpload = { file, conflict, notes, collection, autoClassify };
           elements.uploadProgress.classList.add("is-hidden");
           elements.uploadResult.classList.remove("is-hidden");
           const newer = conflict.recommendation === "keep_existing_newer";

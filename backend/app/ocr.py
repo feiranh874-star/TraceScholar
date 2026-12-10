@@ -93,6 +93,9 @@ def _reindex(paper_id):
         metadata.update({key: latest[key] for key in ('archived', 'replaced_by') if key in latest})
         _atomic(directory/'structure.json', {'sections': sections, 'chunks': chunks})
         _atomic(directory/'metadata.json', metadata)
+        if (metadata.get('classification') or {}).get('status') == 'pending_ocr':
+            from app.classification import safely_apply
+            safely_apply(metadata, pages_)
 
 
 def run_ocr(paper_id: str, job: dict):

@@ -35,6 +35,8 @@
     el('refreshAuthors').hidden=Boolean(authors(paper));
     el('pageNumber').max = paper.page_count; el('pageTotal').textContent = '/ ' + paper.page_count;
     const fields = [['原始文件',paper.filename],['作者',authors(paper)||'未识别'],['版本',paper.version_label||'未知'],['文本块',String(paper.chunk_count||0)],['待 OCR',(paper.needs_ocr_pages?.length||0)+' 页'],['arXiv',paper.arxiv_id||'未识别']];
+    if (paper.classification) fields.push(['自动分类', window.TraceClassification.message(paper.classification)]);
+    if (paper.classification?.keywords?.length) fields.push(['论文关键词', paper.classification.keywords.join('；')]);
     el('readerMetadata').replaceChildren();
     for (const [label,value] of fields) { const item=document.createElement('div'), name=document.createElement('span'), content=document.createElement('strong'); name.textContent=label; content.textContent=value; item.append(name,content); el('readerMetadata').append(item); }
     el('readerWarnings').textContent = paper.needs_ocr_pages?.length ? '扫描页需完成 OCR 才能读取正文。版本关联可通过文件名中的论文标识判断；没有标识且正文尚未识别时，关联可能漏检。' : '可检索文字已建立索引。OCR 文字可能有误，请以原版为准。';

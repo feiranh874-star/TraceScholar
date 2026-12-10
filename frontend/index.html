@@ -8,7 +8,7 @@
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/app.css?v=22" />
     <link rel="stylesheet" href="/assets/tools-nav.css?v=4" />
-  <link rel="stylesheet" href="/assets/local-settings.css?v=1"><script src="/assets/runtime.js?v=1"></script></head>
+  <link rel="stylesheet" href="/assets/local-settings.css?v=1"><script src="/assets/runtime.js?v=1"></script><link rel="stylesheet" href="/assets/classification.css?v=1"></head>
   <body>
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
@@ -103,7 +103,7 @@
 
           <section class="view" id="view-import" data-view-panel="import">
             <div class="section-toolbar"><div><span class="section-kicker">PDF 解析入库</span><h2>导入论文</h2><p>系统将提取论文元数据和逐页文本，并标记扫描页，导入后可启动本地 OCR。</p></div></div>
-            <div id="importCollectionNotice" class="import-collection-notice" hidden></div>
+            <div data-classification-control></div><div id="importCollectionNotice" class="import-collection-notice" hidden></div>
             <div class="library-tabs" role="tablist" aria-label="导入方式"><button id="singleImportTab" role="tab" aria-selected="true" class="is-active">单篇导入</button><button id="batchImportTab" role="tab" aria-selected="false">批量导入</button></div>
             <section id="batchImportPanel" hidden>
               <div class="panel batch-upload-card">
@@ -139,9 +139,9 @@
     <input type="file" id="collectionFileInput" accept="application/pdf,.pdf" multiple hidden />
     <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden />
     <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-    <script src="/assets/tools-nav.js?v=4" defer></script>
+    <script src="/assets/classification.js?v=1" defer></script><script src="/assets/tools-nav.js?v=4" defer></script>
     <script src="/assets/library-ui.js?v=7" defer></script>
-    <script src="/assets/batch-import.js?v=2" defer></script>
-    <script src="/assets/app.js?v=30" defer></script>
+    <script src="/assets/batch-import.js?v=3" defer></script>
+    <script src="/assets/app.js?v=31" defer></script>
   </body>
 </html>
