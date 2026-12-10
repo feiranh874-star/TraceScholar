@@ -172,7 +172,7 @@
     if (/page limit/i.test(value)) return "PDF 页数超过系统限制。";
     if (/too much extracted text/i.test(value)) return "PDF 提取出的文本量超过系统限制。";
     if (/Could not store/i.test(value)) return "文件保存失败，请联系管理员检查服务存储。";
-    if (/模型服务尚未配置|LLM_API_KEY/i.test(value)) return "请在本地页面顶部的“模型设置”中配置文本模型。";
+    if (/模型服务尚未配置|LLM_API_KEY/i.test(value)) return "请在本机 .env 中配置文本模型后重启服务。";
     if (/模型服务|模型返回|模型响应|连接模型/i.test(value)) return value;
     if ((status === 502 || status === 504) && /^(arXiv |论文搜索接口)/.test(value)) return value;
     if (status === 413) return "文件超过系统允许的处理范围。";

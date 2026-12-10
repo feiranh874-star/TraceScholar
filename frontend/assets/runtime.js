@@ -31,8 +31,8 @@
       const label = document.createElement('span');
       label.textContent = state.read_only ? '线上只读演示 · 可以阅读、检索和查看已有结果；完整功能请在本机运行。' : '本地使用 · 论文保存在这台电脑，模型调用使用本机配置。';
       const link = document.createElement('a');
-      link.href = state.read_only ? '/local-guide' : '/settings';
-      link.textContent = state.read_only ? '下载与本地使用' : '模型设置';
+      link.href = '/local-guide';
+      link.textContent = state.read_only ? '下载与本地使用' : '本地使用说明';
       banner.append(label, link);
       if (state.read_only) {
         const blocked = '#researchAnswer,#researchCompare,#ocrButton,#refreshAuthors,#translateButton,#translateSelection,#translatePageButton,#resumePageTranslation,#runAgent,#askPage,#translateDocument,#saveMetadata,#rebuildPaper,#uploadBatch,#addTracking,#findPaper,#generateReview,#assessClaim,#expandOutline,#fileInput,#batchFileInput,#batchFiles,#collectionFileInput,[data-go-import],[data-new-folder],[data-manage-folder],[data-rename-folder],[data-delete-folder],[data-upload-folder],[data-resume],[data-restore],[data-discard-job],[data-remove-track],[data-refresh-track],[data-vote],[data-import],[data-delete-paper],[data-manage-paper],[data-organize-paper],[data-remove-collection-paper],[data-remove-paper]';
