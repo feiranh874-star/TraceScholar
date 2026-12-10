@@ -144,7 +144,7 @@ def test_responses_payload_and_completed_output_only(monkeypatch):
         observed.append(json.loads(request.data))
         assert request.full_url == 'https://ark.cn-beijing.volces.com/api/v3/responses'
         return io.BytesIO(json.dumps(response).encode())
-    monkeypatch.setattr(vision, 'open_model_request', open_request)
+    monkeypatch.setattr(vision.urllib.request, 'urlopen', open_request)
     data, usage = vision.recognize(b'png-bytes', SETTINGS)
     assert data['tables'][0]['rows'][3] == [None, '4', None]
     assert usage == {'input_tokens':100,'output_tokens':500}
@@ -160,7 +160,7 @@ def test_transport_errors_are_redacted_and_not_retried(monkeypatch, code):
     def fail(*args, **kwargs):
         calls.append(1)
         raise urllib.error.HTTPError('https://example.invalid', code, SETTINGS.vision_api_key, {}, io.BytesIO(b'secret'))
-    monkeypatch.setattr(vision, 'open_model_request', fail)
+    monkeypatch.setattr(vision.urllib.request, 'urlopen', fail)
     with pytest.raises(RuntimeError) as error: vision.recognize(b'png', SETTINGS)
     assert SETTINGS.vision_api_key not in str(error.value)
     assert 'secret' not in str(error.value)

@@ -189,11 +189,14 @@ def test_failed_classification_keeps_successful_upload(client,monkeypatch):
     assert client.get('/api/papers/'+r.json()['paper_id']+'/source.pdf').status_code==200
 
 
-def test_demo_rejects_setting_changes(client):
-    demo=TestClient(create_app(Settings(app_mode='demo')))
-    assert demo.get('/api/library/classification-settings').status_code==200
-    assert demo.put('/api/library/classification-settings',json={'enabled':True}).status_code==403
-    assert not classification.enabled()
+def test_production_allows_classification_settings_after_login(client):
+    password='test-only-online-password'
+    online=TestClient(create_app(Settings(environment='production',demo_password=password,
+                     upload_requests_per_minute=10,enable_api_docs=False)))
+    assert online.get('/api/library/classification-settings').status_code==401
+    online.auth=('viewer',password)
+    assert online.put('/api/library/classification-settings',json={'enabled':True}).status_code==200
+    assert classification.enabled()
 
 
 def test_concurrent_imports_reuse_single_category(client):

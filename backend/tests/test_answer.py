@@ -473,7 +473,7 @@ def test_deepseek_request_limits_output_and_keeps_key_out_of_body(
         observed["context"] = context
         return Response()
 
-    monkeypatch.setattr("app.llm.open_model_request", fake_urlopen)
+    monkeypatch.setattr("app.llm.urllib.request.urlopen", fake_urlopen)
     answer = generate_grounded_answer(
         "How are attention weights computed?", [evidence],
         base_url=base_url, api_key="test-only-key",
@@ -513,7 +513,7 @@ def test_deepseek_truncated_response_is_rejected_without_exposing_reasoning(monk
                 }],
             }).encode()
 
-    monkeypatch.setattr("app.llm.open_model_request", lambda *args, **kwargs: Response())
+    monkeypatch.setattr("app.llm.urllib.request.urlopen", lambda *args, **kwargs: Response())
     with pytest.raises(LLMServiceError) as error:
         generate_grounded_answer(
             "Compare two methods", [make_agent_evidence()],
@@ -542,7 +542,7 @@ def test_deepseek_transport_errors_do_not_expose_provider_response(monkeypatch, 
             raise urllib.error.URLError(ssl.SSLCertVerificationError("certificate verify failed"))
         raise urllib.error.HTTPError("https://api.deepseek.com", 429, "rate limited", {}, None)
 
-    monkeypatch.setattr("app.llm.open_model_request", fail)
+    monkeypatch.setattr("app.llm.urllib.request.urlopen", fail)
     with pytest.raises(LLMServiceError) as error:
         generate_grounded_answer(
             "Question", [], base_url="https://api.deepseek.com",

@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
-import ipaddress
 import secrets
 import time
 from collections import deque
@@ -58,17 +57,6 @@ class DemoGuardMiddleware:
         path = scope.get("path", "")
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
 
-        if self.settings.app_mode == "local":
-            try:
-                host = urlsplit("http://" + headers.get(b"host", b"").decode("latin-1")).hostname
-                peer = ipaddress.ip_address(scope["client"][0])
-                valid = peer.is_loopback and (host == "localhost" or ipaddress.ip_address(host).is_loopback)
-            except (ValueError, TypeError, KeyError):
-                valid = False
-            if not valid:
-                await JSONResponse({"detail": "本地版仅允许从本机回环地址访问。"}, status_code=403)(scope, receive, send)
-                return
-
         # Host health probes contain no user data and do not need credentials.
         public_health = path == "/health" and scope["method"] in {"GET", "HEAD"}
         if self.settings.demo_password and not public_health:
@@ -90,7 +78,7 @@ class DemoGuardMiddleware:
                 await response(scope, receive, send)
                 return
 
-        if scope["method"] not in {"GET", "HEAD", "OPTIONS"}:
+        if self.settings.demo_password and scope["method"] not in {"GET", "HEAD", "OPTIONS"}:
             origin = headers.get(b"origin", b"").decode("latin-1")
             host = headers.get(b"host", b"").decode("latin-1")
             fetch_site = headers.get(b"sec-fetch-site", b"").lower()
@@ -105,18 +93,6 @@ class DemoGuardMiddleware:
             if invalid_origin or fetch_site == b"cross-site":
                 await JSONResponse(
                     {"detail": "不允许从其他网站提交文件，请在本站操作。"}, status_code=403,
-                )(scope, receive, send)
-                return
-
-        # Default deny covers future write routes and every background-job entry.
-        if self.settings.is_demo:
-            safe_search = scope["method"] == "POST" and path in {
-                "/api/research/retrieve", "/api/research/mentions",
-            }
-            if scope["method"] not in {"GET", "HEAD", "OPTIONS"} and not safe_search:
-                await JSONResponse(
-                    {"detail": "当前为只读演示：不调用付费模型，不修改论文。请下载后在本机使用完整功能。"},
-                    status_code=403,
                 )(scope, receive, send)
                 return
 
@@ -171,7 +147,7 @@ class DemoGuardMiddleware:
                     (b"x-frame-options", b"SAMEORIGIN" if path.endswith("/source.pdf") else b"DENY"),
                     (b"referrer-policy", b"same-origin"),
                 ])
-                if self.settings.demo_password or path.startswith('/api/local/') or path == '/api/runtime':
+                if self.settings.demo_password:
                     response_headers.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": response_headers}
             await send(message)

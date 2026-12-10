@@ -20,7 +20,6 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app import jobs, ocr, papers
-from app.model_transport import open_model_request
 
 router = APIRouter(prefix='/api', tags=['vision'])
 PROMPT_VERSION = 1
@@ -118,7 +117,7 @@ def require_config(settings):
     if url.scheme != 'https' or url.hostname != 'ark.cn-beijing.volces.com' or url.username or url.password or url.query or url.fragment or url.path.rstrip('/') != '/api/v3':
         raise HTTPException(503, '视觉接口地址应为 https://ark.cn-beijing.volces.com/api/v3。')
     if not settings.vision_model:
-        raise HTTPException(503, '请在本机 .env 填写 VISION_MODEL 后重启服务。')
+        raise HTTPException(503, '请配置 VISION_MODEL。')
 
 
 def parse_response(result):
@@ -173,15 +172,11 @@ def recognize(image: bytes, settings):
             {'type': 'input_text', 'text': PROMPT},
         ]}],
     }
-    return parse_response(send_request(payload, settings))
-
-
-def send_request(payload, settings):
     request = urllib.request.Request(settings.vision_base_url.rstrip('/') + '/responses',
         data=json.dumps(payload, ensure_ascii=False).encode(), method='POST',
         headers={'Authorization': 'Bearer ' + settings.vision_api_key, 'Content-Type': 'application/json'})
     try:
-        with open_model_request(request, timeout=settings.vision_timeout_seconds,
+        with urllib.request.urlopen(request, timeout=settings.vision_timeout_seconds,
                 context=ssl.create_default_context(cafile=certifi.where())) as response:
             raw = response.read(MAX_RESPONSE + 1)
         if len(raw) > MAX_RESPONSE:
@@ -198,8 +193,7 @@ def send_request(payload, settings):
         raise RuntimeError('视觉接口连接失败或超时。本次未保存结果；重新识别可能产生额外用量。') from None
     except (ValueError, UnicodeDecodeError):
         raise RuntimeError('视觉接口返回无法解析的响应。') from None
-    return result
-
+    return parse_response(result)
 
 
 def cache_path(paper_id, number):

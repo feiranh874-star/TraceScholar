@@ -27,11 +27,6 @@ def production_settings(**overrides):
     )
 
 
-def editable_settings(**overrides):
-    # Legacy upload protection also applies to password-protected local instances.
-    return replace(production_settings(), environment="development", app_mode="auto", **overrides)
-
-
 def authenticated_client(settings):
     client = TestClient(create_app(settings))
     client.auth = TEST_AUTH
@@ -61,7 +56,7 @@ def test_delete_requires_auth_and_rejects_cross_site_requests(tmp_path, monkeypa
     endpoint = '/api/papers/00000000-0000-0000-0000-000000000001'
     assert client.delete(endpoint).status_code == 401
     assert client.delete(endpoint, auth=TEST_AUTH, headers={'Origin': 'https://other.example'}).status_code == 403
-    assert client.delete(endpoint, auth=TEST_AUTH).status_code == 403
+    assert client.delete(endpoint, auth=TEST_AUTH).status_code == 404
 
 
 def test_valid_login_serves_ui_and_disables_docs(tmp_path, monkeypatch):
@@ -83,7 +78,7 @@ def test_authenticated_pdf_survives_app_recreation(tmp_path, monkeypatch):
         document.new_page().insert_text((72, 72), "A public demonstration paper with enough text to test persistent storage.")
         pdf = document.tobytes()
 
-    client = authenticated_client(editable_settings())
+    client = authenticated_client(production_settings())
     upload = client.post(
         "/api/papers", files={"file": ("demo.pdf", pdf, "application/pdf")},
     )
@@ -119,7 +114,7 @@ def test_cross_site_upload_is_rejected_before_parsing(origin):
 
 def test_same_host_https_origin_works_behind_tls_proxy(tmp_path, monkeypatch):
     monkeypatch.setattr(papers, "DATA_DIR", tmp_path / "data")
-    client = authenticated_client(editable_settings())
+    client = authenticated_client(production_settings())
     response = client.post(
         "/api/papers", headers={"Origin": "https://testserver"},
         files={"file": ("bad.pdf", b"invalid", "application/pdf")},
@@ -149,7 +144,7 @@ def test_environment_production_defaults(monkeypatch):
 
 def test_oversized_body_rejected_before_pdf_handler(tmp_path, monkeypatch):
     monkeypatch.setattr(papers, "DATA_DIR", tmp_path / "data")
-    client = authenticated_client(editable_settings(max_request_bytes=32))
+    client = authenticated_client(production_settings(max_request_bytes=32))
     response = client.post("/api/papers", content=b"x" * 33)
     assert response.status_code == 413
     assert not (papers.DATA_DIR / "papers").exists()
@@ -157,7 +152,7 @@ def test_oversized_body_rejected_before_pdf_handler(tmp_path, monkeypatch):
 
 def test_chunked_upload_cannot_bypass_request_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(papers, "DATA_DIR", tmp_path / "data")
-    application = create_app(editable_settings(max_request_bytes=220))
+    application = create_app(production_settings(max_request_bytes=220))
 
     async def run():
         async def body():
@@ -179,7 +174,7 @@ def test_chunked_upload_cannot_bypass_request_limit(tmp_path, monkeypatch):
 
 def test_upload_rate_limit_is_shared_and_returns_retry_after(tmp_path, monkeypatch):
     monkeypatch.setattr(papers, "DATA_DIR", tmp_path / "data")
-    client = authenticated_client(editable_settings(upload_requests_per_minute=1))
+    client = authenticated_client(production_settings(upload_requests_per_minute=1))
     first = client.post("/api/papers", files={"file": ("bad.pdf", b"invalid", "application/pdf")})
     assert first.status_code == 400
     second = client.post("/api/papers", files={"file": ("bad.pdf", b"invalid", "application/pdf")})

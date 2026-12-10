@@ -2,15 +2,10 @@
   'use strict';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let value = false, available = false, saving = null;
-  const ready = Promise.all([
-    window.TraceRuntime || Promise.resolve({read_only:false}),
-    fetch('/api/library/classification-settings', {cache:'no-store'}).then(async r => {
-      if (!r.ok) throw new Error();
-      return r.json();
-    }),
-  ]).then(([runtime, setting]) => {
-    value = Boolean(setting.enabled);
-    available = !runtime.read_only;
+  const ready = fetch('/api/library/classification-settings', {cache:'no-store'}).then(async r => {
+    if (!r.ok) throw new Error();
+    value = Boolean((await r.json()).enabled);
+    available = true;
     return true;
   }).catch(() => false);
 
@@ -44,7 +39,7 @@
       for (const host of hosts) {
         host.querySelector('input').checked = value;
         host.querySelector('input').disabled = !available || Boolean(saving);
-        host.querySelector('[role="status"]').textContent = text || (available ? (value ? '已开启 · 适用于后续单篇和批量导入，扫描件完成 OCR 后补分类。' : '已关闭 · 只导入论文，已有分类与收藏夹保持不变。') : '只读演示中不可修改；请在本机运行后使用。');
+        host.querySelector('[role="status"]').textContent = text || (available ? (value ? '已开启 · 适用于后续单篇和批量导入，扫描件完成 OCR 后补分类。' : '已关闭 · 只导入论文，已有分类与收藏夹保持不变。') : '设置暂时不可用，请刷新后重试。');
       }
     }
     render(loaded ? '' : '无法读取设置，请刷新后重试；没有更改你的配置。');

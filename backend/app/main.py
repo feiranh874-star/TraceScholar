@@ -27,8 +27,6 @@ from app.tracking import router as tracking_router
 from app.organizer import router as organizer_router
 from app.vision import router as vision_router
 from app.classification import router as classification_router
-from app.runtime import router as runtime_router
-from dataclasses import replace
 
 
 def health() -> dict[str, str]:
@@ -55,14 +53,11 @@ def frontend_reader(paper_id: UUID) -> FileResponse:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.validate()
-    if settings.is_demo:
-        # Old cloud environment keys must not enable paid requests in demo mode.
-        settings = replace(settings, llm_api_key="", vision_api_key="")
     @asynccontextmanager
     async def lifespan(_app):
         from app.tracking import start
         stop = threading.Event()
-        thread = None if settings.is_demo else start(stop)
+        thread = start(stop)
         try:
             yield
         finally:
@@ -86,7 +81,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(library_router)
     application.include_router(charts_router)
     application.include_router(discovery_router)
-    application.include_router(runtime_router)
     application.include_router(classification_router)
     for router in (analysis_router, operations_router, jobs_router, tools_router, extensions_router, tracking_router, organizer_router, vision_router):
         application.include_router(router)
@@ -95,7 +89,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_api_route("/", frontend_home, include_in_schema=False)
     application.add_api_route("/reader/{paper_id}", frontend_reader, include_in_schema=False)
     application.add_api_route('/workspace', lambda: FileResponse(FRONTEND_DIR/'workspace.html'), include_in_schema=False)
-    application.add_api_route('/local-guide', lambda: FileResponse(FRONTEND_DIR/'local-guide.html'), include_in_schema=False)
     return application
 
 
