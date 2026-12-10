@@ -23,7 +23,7 @@
 - 首页、静态资源和论文 API 都需要 HTTP Basic 账号密码；浏览器会弹出登录框。
 - 仅健康检查 GET /health 可匿名访问，不返回论文数据。
 - 生产模式默认关闭 /docs、/redoc、/openapi.json。
-- 请求体上限默认 52 MiB，包含 multipart 开销；单个 PDF 仍限 50 MiB。
+- 请求体上限默认 102 MiB，包含 multipart 开销；单个 PDF 仍限 100 MiB。
 - 不声明长度的流式请求也会累计检查大小，超过限制返回 413。
 - 生产上传全站合计每分钟 10 次，最多同时处理 2 个上传；超限返回 429。
 - 错误登录全站每分钟最多 60 次；正确凭证不受此错误计数锁定。
@@ -73,7 +73,7 @@
 | STORAGE_DIR | /app/data |
 | UPLOAD_REQUESTS_PER_MINUTE | 10 |
 | MAX_CONCURRENT_UPLOADS | 2 |
-| MAX_REQUEST_BYTES | 54525952 |
+| MAX_REQUEST_BYTES | 106954752 |
 | MAX_STORAGE_BYTES | 536870912 |
 
 PDF 导入和本地证据检索无需模型密钥。要启用“生成证据回答”，在 Render 的 Environment 中自行增加 `LLM_PROVIDER=deepseek`、`LLM_BASE_URL=https://api.deepseek.com`、`LLM_MODEL=deepseek-flash` 和 `LLM_API_KEY`（真实密钥）。未配置时站点照常启动，只有模型回答按钮提示未配置。调用模型会按 DeepSeek 实际用量计费；不要把密钥写入仓库、截图或聊天。用户已完成当前 Render 模型变量配置和同题验证；新建部署仍需分别配置这些变量。

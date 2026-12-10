@@ -16,7 +16,8 @@ from app.llm import complete_messages
 from app.processing import build_chunks, extract_authors
 
 router=APIRouter(prefix='/api',tags=['document-operations'])
-MAX_BATCH_UPLOAD_BYTES=50*1024*1024
+MAX_BATCH_UPLOAD_BYTES=100*1024*1024
+MAX_BATCH_FILES=100
 
 class MetadataEdit(BaseModel):
     title:str=Field(min_length=1,max_length=500)
@@ -286,7 +287,7 @@ def _batch_runner(record):
 
 @router.post('/library/batch-upload',status_code=202)
 def batch_upload(files:list[UploadFile]=File(...),notes:str=Form(default='',max_length=4000),collection_id:str=Form(default='',max_length=36),auto_classify:bool|None=Form(default=None)):
-    if not 1<=len(files)<=20: raise HTTPException(422,'每批 1–20 个 PDF，总请求不超过服务限制。')
+    if not 1<=len(files)<=MAX_BATCH_FILES: raise HTTPException(422,'每批 1–100 个 PDF，总请求不超过服务限制。')
     notes=notes.strip() if isinstance(notes,str) else ''
     with papers._STORE_LOCK:
         collection_id=papers.validate_upload_collection(collection_id if isinstance(collection_id,str) else '')
@@ -299,7 +300,7 @@ def batch_upload(files:list[UploadFile]=File(...),notes:str=Form(default='',max_
             with path.open('wb') as out:
                 while chunk:=file.file.read(1024*1024):
                     size+=len(chunk);total_bytes+=len(chunk)
-                    if total_bytes>MAX_BATCH_UPLOAD_BYTES:raise HTTPException(413,'每批 PDF 总大小不能超过 50 MiB，请分批上传。')
+                    if total_bytes>MAX_BATCH_UPLOAD_BYTES:raise HTTPException(413,'每批 PDF 总大小不能超过 100 MiB，请分批上传。')
                     if size>papers.MAX_UPLOAD_BYTES or papers._storage_usage_bytes()+len(chunk)>papers.MAX_STORAGE_BYTES:raise HTTPException(413,'文件或存储配额超限。')
                     out.write(chunk)
             names.append(papers._safe_filename(file.filename))

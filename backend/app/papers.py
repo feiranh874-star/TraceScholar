@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api/papers", tags=["papers"])
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _configured_data_dir = Path(os.getenv("STORAGE_DIR", "data"))
 DATA_DIR = _configured_data_dir if _configured_data_dir.is_absolute() else PROJECT_ROOT / _configured_data_dir
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 MAX_STORAGE_BYTES = int(os.getenv("MAX_STORAGE_BYTES", str(512 * 1024 * 1024)))
 if MAX_STORAGE_BYTES < 1:
     raise ValueError("MAX_STORAGE_BYTES must be positive")
@@ -282,7 +282,7 @@ def upload_paper(
                     first_chunk = chunk[: len(PDF_MAGIC)]
                 total_bytes += len(chunk)
                 if total_bytes > MAX_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail="PDF exceeds the 50 MiB upload limit")
+                    raise HTTPException(status_code=413, detail="PDF exceeds the 100 MiB upload limit")
                 digest.update(chunk)
                 output.write(chunk)
 

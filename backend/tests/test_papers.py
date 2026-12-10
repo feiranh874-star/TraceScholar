@@ -280,3 +280,13 @@ def test_password_protected_pdf_is_rejected(client):
     assert response.status_code == 400
     assert "Password-protected" in response.json()["detail"]
     assert client.get("/api/papers").json()["total"] == 0
+
+
+def test_single_file_size_exact_boundary_and_one_byte_over(client,monkeypatch):
+    payload=make_pdf('A valid PDF tests the exact upload size boundary without allocating a giant file.')
+    monkeypatch.setattr(papers,'MAX_UPLOAD_BYTES',len(payload))
+    accepted=client.post('/api/papers',files={'file':('exact.pdf',payload,'application/pdf')})
+    assert accepted.status_code==201,accepted.text
+    rejected=client.post('/api/papers',files={'file':('over.pdf',payload+b' ','application/pdf')})
+    assert rejected.status_code==413
+    assert client.get('/api/papers').json()['total']==1

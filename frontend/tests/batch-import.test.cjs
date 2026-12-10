@@ -20,18 +20,38 @@ test('file queue enforces combined size and count while keeping original selecti
  const begin=source.indexOf('  function addFiles('),finish=source.indexOf('  function drawJob(',begin);
  const cells={};
  const initial=[{name:'existing.pdf',type:'application/pdf',size:10}];
- const context={queue:initial,uploading:false,MAX_BYTES:100,setMode(){},drawQueue(){},el:id=>cells[id]||={textContent:'',value:''}};
+ const context={queue:initial,uploading:false,MAX_BYTES:100,MAX_FILES:100,setMode(){},drawQueue(){},el:id=>cells[id]||={textContent:'',value:''}};
  const add=vm.runInNewContext(source.slice(begin,finish)+'\naddFiles',context);
  add([{name:'oversize.pdf',size:91}]);
  assert.equal(context.queue.length,1);
  assert.match(cells.batchUploadStatus.textContent,/超过/);
  add([{name:'valid.pdf',size:40}]);
  assert.equal(context.queue.length,2);
- add(Array.from({length:19},(_,i)=>({name:`${i}.pdf`,size:1})));
+ add(Array.from({length:99},(_,i)=>({name:`${i}.pdf`,size:1})));
  assert.equal(context.queue.length,2);
- assert.match(cells.batchUploadStatus.textContent,/最多 20/);
+ assert.match(cells.batchUploadStatus.textContent,/最多 100/);
  add([{name:'wrong.exe',size:1},{name:'empty.pdf',size:0}]);
  assert.equal(context.queue.length,2);
  assert.match(cells.batchUploadStatus.textContent,/wrong.exe/);
  assert.match(cells.batchUploadStatus.textContent,/文件为空/);
+});
+
+
+test('accepts exactly 100 files totalling 100 MiB and rejects the next file',()=>{
+ const begin=source.indexOf('  function addFiles('),finish=source.indexOf('  function drawJob(',begin);
+ const cells={};
+ const context={queue:[],uploading:false,MAX_BYTES:100*1024*1024,MAX_FILES:100,setMode(){},drawQueue(){},el:id=>cells[id]||={textContent:'',value:''}};
+ const add=vm.runInNewContext(source.slice(begin,finish)+'\naddFiles',context);
+ add(Array.from({length:100},(_,i)=>({name:`paper-${i}.pdf`,size:1024*1024})));
+ assert.equal(context.queue.length,100);
+ assert.equal(cells.batchUploadStatus.textContent,'');
+ add([{name:'extra.pdf',size:1}]);
+ assert.equal(context.queue.length,100);
+ assert.match(cells.batchUploadStatus.textContent,/最多 100/);
+ context.queue=[];
+ add([{name:'exact.pdf',size:100*1024*1024}]);
+ assert.equal(context.queue.length,1);
+ add([{name:'one-byte.pdf',size:1}]);
+ assert.equal(context.queue.length,1);
+ assert.match(cells.batchUploadStatus.textContent,/超过 100 MiB/);
 });

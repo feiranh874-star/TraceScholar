@@ -2,7 +2,8 @@
   'use strict';
   const el = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
-  const MAX_BYTES = 50 * 1024 * 1024;
+  const MAX_BYTES = 100 * 1024 * 1024;
+  const MAX_FILES = 100;
   const STORAGE_KEY = 'tracescholar-last-batch';
   let queue = [], current = null, timer = null, uploading = false, resolving = false, callbacks;
   const active = job => ['running', 'queued'].includes(job?.status);
@@ -56,8 +57,8 @@
       else if (!file.size) errors.push(file.name + '：文件为空。');
       else candidates.push(file);
     }
-    if (candidates.length > 20) errors.push('每批最多 20 篇，请减少文件后重试。');
-    else if (candidates.reduce((sum, f) => sum + f.size, 0) > MAX_BYTES) errors.push('文件合计超过 50 MiB，请分批导入。');
+    if (candidates.length > MAX_FILES) errors.push('每批最多 100 篇，请减少文件后重试。');
+    else if (candidates.reduce((sum, f) => sum + f.size, 0) > MAX_BYTES) errors.push('文件合计超过 100 MiB，请分批导入。');
     else queue = candidates;
     el('batchUploadStatus').textContent = errors.join(' '); drawQueue();
     el('batchFileInput').value = '';

@@ -12,7 +12,7 @@ class Settings:
     demo_username: str = "viewer"
     demo_password: str = ""
     enable_api_docs: bool = True
-    max_request_bytes: int = 52 * 1024 * 1024
+    max_request_bytes: int = 102 * 1024 * 1024
     upload_requests_per_minute: int = 0
     max_concurrent_uploads: int = 2
     llm_provider: str = ""
@@ -39,7 +39,7 @@ class Settings:
             demo_username=os.getenv("DEMO_USERNAME", "viewer"),
             demo_password=os.getenv("DEMO_PASSWORD", ""),
             enable_api_docs=docs_value == "true",
-            max_request_bytes=int(os.getenv("MAX_REQUEST_BYTES", str(52 * 1024 * 1024))),
+            max_request_bytes=int(os.getenv("MAX_REQUEST_BYTES", str(102 * 1024 * 1024))),
             upload_requests_per_minute=int(os.getenv("UPLOAD_REQUESTS_PER_MINUTE", "10" if production else "0")),
             max_concurrent_uploads=int(os.getenv("MAX_CONCURRENT_UPLOADS", "2")),
             llm_provider=os.getenv("LLM_PROVIDER", "").strip().lower(),

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+  const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
   const viewLabels = {
     tools: { eyebrow: "有来源的研究辅助", title: "研究工具" },
     overview: { eyebrow: "研究资料总览", title: "科研工作台" },
@@ -168,7 +168,7 @@
     if (/not a PDF/i.test(value)) return "所选文件不是有效的 PDF。";
     if (/damaged or unreadable/i.test(value)) return "PDF 已损坏或无法读取。";
     if (/Password-protected/i.test(value)) return "暂不支持加密或需要密码的 PDF。";
-    if (/50 MiB/i.test(value)) return "文件超过 50 MiB 上传限制。";
+    if (/100 MiB/i.test(value)) return "文件超过 100 MiB 上传限制。";
     if (/page limit/i.test(value)) return "PDF 页数超过系统限制。";
     if (/too much extracted text/i.test(value)) return "PDF 提取出的文本量超过系统限制。";
     if (/Could not store/i.test(value)) return "文件保存失败，请联系管理员检查服务存储。";
@@ -932,7 +932,7 @@
     if (!file) return "没有选择文件。";
     const looksLikePdf = file.type === "application/pdf" || file.name.toLocaleLowerCase().endsWith(".pdf");
     if (!looksLikePdf) return "请选择 PDF 文件。";
-    if (file.size > MAX_UPLOAD_BYTES) return "文件超过 50 MiB 上传限制。";
+    if (file.size > MAX_UPLOAD_BYTES) return "文件超过 100 MiB 上传限制。";
     if (file.size === 0) return "不能上传空文件。";
     return "";
   }

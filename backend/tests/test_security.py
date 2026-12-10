@@ -220,3 +220,35 @@ def test_active_upload_limit_releases_after_completion():
         assert guard.active_uploads == 0
 
     asyncio.run(run())
+
+
+def test_default_envelope_accepts_full_hundred_mib_file_payload():
+    # Reuse a single chunk rather than allocate a 100 MiB body in memory.
+    async def run(extra_bytes):
+        received=0
+        finished=False
+        async def endpoint(scope,receive,send):
+            nonlocal received,finished
+            while True:
+                message=await receive()
+                received+=len(message['body'])
+                if not message.get('more_body'):break
+            finished=True
+            await send({'type':'http.response.start','status':200,'headers':[]})
+            await send({'type':'http.response.body','body':b'ok'})
+        chunks=0
+        chunk=b'x'*(1024*1024)
+        async def receive():
+            nonlocal chunks
+            chunks+=1
+            if chunks<=100:return {'type':'http.request','body':chunk,'more_body':True}
+            return {'type':'http.request','body':b'x'*extra_bytes,'more_body':False}
+        output=[]
+        async def send(message):output.append(message)
+        guard=DemoGuardMiddleware(endpoint,Settings())
+        scope={'type':'http','method':'POST','path':'/api/papers','headers':[]}
+        await guard(scope,receive,send)
+        return finished,received,output[0]['status']
+    # 100 MiB content plus ordinary multipart overhead passes; over 102 MiB fails.
+    assert asyncio.run(run(4096))==(True,100*1024*1024+4096,200)
+    assert asyncio.run(run(2*1024*1024+1))[2]==413

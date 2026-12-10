@@ -135,3 +135,33 @@ def test_removed_folder_rejects_pending_batch_import_without_orphan_paper(client
     assert client.get('/api/papers').json()['total']==1
     # A stale destination must also be rejected before a new batch stages files.
     assert client.post('/api/library/batch-upload',files=[('files',('a.pdf',pdf('Valid scientific original evidence.'),'application/pdf'))],data={'collection_id':folder['id']}).status_code==404
+
+
+def test_hundred_files_accepted_and_hundred_and_one_rejected(client):
+    content=pdf('This boundary test reuses the same valid PDF to check the 100-file upload limit.')
+    files=[('files',(f'paper-{i}.pdf',content,'application/pdf')) for i in range(100)]
+    response=client.post('/api/library/batch-upload',files=files)
+    assert response.status_code==202,response.text
+    record=wait(client,response.json()['id'])
+    assert record['status']=='done' and record['progress']==100
+    assert len(record['file_results'])==100
+    assert all(item['status']<300 for item in record['file_results'])
+    before=set(jobs.directory().glob('*'))
+    rejected=client.post('/api/library/batch-upload',files=files+[('files',('extra.pdf',content,'application/pdf'))])
+    assert rejected.status_code==422
+    assert '100' in rejected.json()['detail']
+    assert set(jobs.directory().glob('*'))==before
+
+
+def test_batch_size_exact_boundary_and_one_byte_over(client,monkeypatch):
+    content=pdf('A valid PDF to check that the combined byte boundary includes every file.')
+    monkeypatch.setattr(document_ops,'MAX_BATCH_UPLOAD_BYTES',len(content)*2)
+    accepted=client.post('/api/library/batch-upload',files=[
+        ('files',('a.pdf',content,'application/pdf')),('files',('b.pdf',content,'application/pdf'))])
+    assert accepted.status_code==202,accepted.text
+    assert wait(client,accepted.json()['id'])['status']=='done'
+    before=set(jobs.directory().glob('*'))
+    rejected=client.post('/api/library/batch-upload',files=[
+        ('files',('a.pdf',content,'application/pdf')),('files',('b.pdf',content+b' ','application/pdf'))])
+    assert rejected.status_code==413
+    assert set(jobs.directory().glob('*'))==before
