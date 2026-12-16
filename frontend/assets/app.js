@@ -298,7 +298,7 @@
     const status = statusInfo(paper.parse_status);
     return `
       <td><button class="table-paper" type="button" data-paper-id="${escapeHtml(paper.paper_id)}">
-        <span class="table-paper-icon" aria-hidden="true">PDF</span>
+        <span class="table-paper-icon" aria-hidden="true"></span>
         <span class="table-paper-copy"><strong class="table-paper-title" title="${escapeHtml(paperTitle(paper))}">${escapeHtml(paperTitle(paper))}</strong><small class="table-paper-file">${escapeHtml(paper.filename)}${paperVersion(paper) ? ' · ' + escapeHtml(paperVersion(paper)) : ''}</small>${paper.classification ? `<small class="classification-result">${escapeHtml(window.TraceClassification.message(paper.classification))}</small>` : ''}${paper.notes ? `<small class="paper-note-preview">备注：${escapeHtml(paper.notes)}</small>` : ''}</span>
       </button></td>
       <td><span class="table-paper-authors" title="${escapeHtml(paperAuthor(paper))}">${escapeHtml(paperAuthor(paper))}</span></td>

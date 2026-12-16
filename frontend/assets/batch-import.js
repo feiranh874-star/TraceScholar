@@ -42,7 +42,7 @@
   function remembered() { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } }
   function drawQueue() {
     el('batchQueueSummary').textContent = queue.length ? '待上传 ' + queue.length + ' 篇 · 合计 ' + size(queue.reduce((sum, f) => sum + f.size, 0)) : '还没有选择文件';
-    el('batchQueue').innerHTML = queue.map((file, i) => '<div class="batch-queue-row"><span class="batch-file-icon">PDF</span><span><strong>' + esc(file.name) + '</strong><small>' + size(file.size) + '</small></span><button type="button" class="text-button" data-remove-batch="' + i + '" aria-label="移除 ' + esc(file.name) + '"' + (uploading ? ' disabled' : '') + '>移除</button></div>').join('');
+    el('batchQueue').innerHTML = queue.map((file, i) => '<div class="batch-queue-row"><span class="batch-file-icon" aria-hidden="true"></span><span><strong>' + esc(file.name) + '</strong><small>' + size(file.size) + '</small></span><button type="button" class="text-button" data-remove-batch="' + i + '" aria-label="移除 ' + esc(file.name) + '"' + (uploading ? ' disabled' : '') + '>移除</button></div>').join('');
     el('startBatchImport').disabled = !queue.length || uploading || resolving || active(current);
     el('startBatchImport').textContent = uploading ? '正在上传…' : '开始批量导入';
     el('clearBatchQueue').disabled = !queue.length || uploading;

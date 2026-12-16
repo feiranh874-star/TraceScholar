@@ -37,3 +37,19 @@ test('sidebar typography and interface accents use the sage theme', () => {
   assert.match(theme, /\.nav-section-label[^}]*font-size:14px/);
   assert.match(theme, /linear-gradient\(125deg,#345c47/);
 });
+
+test('import, library and notes controls share the green palette and compact labels', () => {
+  const app = fs.readFileSync(path.join(root, 'assets/app.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(root, 'assets/app.js'), 'utf8');
+  const batchJs = fs.readFileSync(path.join(root, 'assets/batch-import.js'), 'utf8');
+  const libraryJs = fs.readFileSync(path.join(root, 'assets/library-ui.js'), 'utf8');
+  const notesHtml = fs.readFileSync(path.join(root, 'notes.html'), 'utf8');
+  assert.match(app, /#batchImportPanel progress::-webkit-progress-value\s*\{\s*background:var\(--primary\)/);
+  assert.match(app, /\.collection-grid\s*\{[\s\S]*?grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,290px\),1fr\)\)/);
+  assert.match(appJs, /class="table-paper-icon" aria-hidden="true"><\/span>/);
+  assert.doesNotMatch(appJs, /class="table-paper-icon"[^>]*>PDF/);
+  assert.match(batchJs, /class="batch-file-icon" aria-hidden="true"><\/span>/);
+  assert.match(libraryJs, /class="folder-symbol"[^>]*><svg/);
+  assert.match(notesHtml, /id="noteTitle" aria-label="笔记标题"/);
+  assert.doesNotMatch(notesHtml, /<label class="sr-only"[^>]*>笔记标题|<label class="sr-only"[^>]*>选择笔记/);
+});

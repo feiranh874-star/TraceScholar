@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>研究笔记 · TraceScholar</title><link rel="stylesheet" href="/assets/app.css?v=35"><link rel="stylesheet" href="/assets/notes.css?v=2">
+<title>研究笔记 · TraceScholar</title><link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml"><link rel="stylesheet" href="/assets/app.css?v=36"><link rel="stylesheet" href="/assets/notes.css?v=3">
 <link rel="stylesheet" href="/assets/onboarding.css?v=2"><script src="/assets/notes.js?v=2" defer></script><script src="/assets/onboarding.js?v=2" defer></script></head><body class="notes-page">
 <header class="notes-header"><a class="reader-back" href="/?view=library">← 返回论文库</a><div><span class="section-kicker">TRACESCHOLAR · 私人空间</span><h1>研究笔记</h1></div><span id="saveState" role="status">笔记仅保存在此浏览器</span></header>
-<main class="notes-shell"><aside class="notes-sidebar"><button class="primary-button" id="newNote">＋ 新建笔记</button><label class="sr-only" for="noteList">选择笔记</label><div id="noteList" class="note-list"></div><p class="notes-privacy">笔记保存在当前浏览器，不会上传到服务器。更换浏览器或设备不会自动同步。</p></aside>
+<main class="notes-shell"><aside class="notes-sidebar"><button class="primary-button" id="newNote">＋ 新建笔记</button><div id="noteList" role="group" aria-label="选择笔记" class="note-list"></div><p class="notes-privacy">笔记保存在当前浏览器，不会上传到服务器。更换浏览器或设备不会自动同步。</p></aside>
 <section class="notes-workspace"><div class="notes-toolbar" role="toolbar" aria-label="笔记格式工具">
 <label>字号<select id="fontSize"><option value="16px">正文</option><option value="13px">小</option><option value="20px">大</option><option value="28px">标题</option></select></label>
 <label>文字颜色<input id="textColor" type="color" value="#263247" aria-label="文字颜色"></label>
 <button type="button" data-command="bold" title="加粗"><strong>B</strong></button><button type="button" data-command="italic" title="斜体"><em>I</em></button><button type="button" data-command="underline" title="下划线"><u>U</u></button><button type="button" id="highlightText" title="荧光笔">🖍 荧光笔</button>
 <button type="button" id="addLink" title="插入论文链接">＋ 论文链接</button><button type="button" id="insertCurrentPaper" hidden>插入当前论文</button><label class="notes-file-button">插入图片<input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="exportPdf">导出 PDF</button><button type="button" id="deleteNote" class="danger-button">删除笔记</button></div>
-<label class="sr-only" for="noteTitle">笔记标题</label><input id="noteTitle" class="note-title" maxlength="120" placeholder="给这篇笔记起个标题">
+<input id="noteTitle" aria-label="笔记标题" class="note-title" maxlength="120" placeholder="给这篇笔记起个标题">
 <div id="noteEditor" class="note-editor" contenteditable="true" role="textbox" aria-label="笔记正文" aria-multiline="true" data-placeholder="从这里开始记录想法、摘录和研究问题。可选中文本后使用上方格式工具。"></div>
 <dialog id="paperPicker" class="paper-picker"><form method="dialog"><div class="picker-head"><strong>插入论文链接</strong><button aria-label="关闭">×</button></div><label for="paperSearch">搜索论文</label><input id="paperSearch" type="search" placeholder="输入题名或文件名"><label for="paperPage">打开时定位页码（可选）</label><input id="paperPage" type="number" min="1" placeholder="例如 3"><div id="paperChoices" role="listbox"></div></form></dialog><div class="notes-footer"><span>自动保存 · 本地浏览器</span><span>论文链接会保留论文标识，可直接打开原文</span></div></section></main></body></html>
