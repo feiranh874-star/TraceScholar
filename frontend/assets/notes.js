@@ -1,0 +1,273 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const dbName = 'tracescholar-notes-v1', storeName = 'notes';
+  const params = new URLSearchParams(location.search);
+  let db, currentId = '', saveTimer, paperItems = [];
+  const editor = $('noteEditor'), title = $('noteTitle');
+  if (params.get('embedded') === '1') document.body.classList.add('embedded-notes');
+
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(dbName, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(storeName, { keyPath: 'id' });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  function tx(mode, fn) {
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(storeName, mode), result = fn(t.objectStore(storeName));
+      t.oncomplete = () => resolve(result?.result);
+      t.onerror = () => reject(t.error);
+    });
+  }
+  function cleanHtml(html) {
+    const parsed = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+    const root = parsed.body.firstElementChild;
+    const allowed = new Set(['P','DIV','BR','STRONG','B','EM','I','U','S','SPAN','UL','OL','LI','BLOCKQUOTE','H1','H2','H3','A','IMG']);
+    function walk(node) {
+      for (const child of [...node.children]) {
+        if (!allowed.has(child.tagName)) {
+          child.replaceWith(parsed.createTextNode(child.textContent || ''));
+          continue;
+        }
+        const keep = {};
+        for (const attribute of [...child.attributes]) {
+          if (child.tagName === 'A' && attribute.name === 'href' &&
+              (/^\/reader\/[\w-]+(?:\?[^\s]*)?$/.test(attribute.value) || /^https?:\/\//i.test(attribute.value))) keep.href = attribute.value;
+          if (child.tagName === 'IMG' && attribute.name === 'src' && /^data:image\/(?:png|jpeg|webp);base64,/i.test(attribute.value)) keep.src = attribute.value;
+          if (attribute.name === 'style') {
+            const safe = attribute.value.split(';').map(x => x.trim())
+              .filter(x => /^(color|background-color|font-size|text-align):\s*(#[0-9a-f]{3,8}|rgba?\([\d.,% ]+\)|[\w -]+|\d{1,2}px)$/i.test(x));
+            if (safe.length) keep.style = safe.join(';');
+          }
+        }
+        for (const attribute of [...child.attributes]) child.removeAttribute(attribute.name);
+        for (const [key, value] of Object.entries(keep)) child.setAttribute(key, value);
+        if (child.tagName === 'A') {
+          if (child.getAttribute('href')?.startsWith('/reader/')) child.setAttribute('target', '_blank');
+          child.setAttribute('rel', 'noopener noreferrer');
+        }
+        walk(child);
+      }
+    }
+    walk(root);
+    return root.innerHTML;
+  }
+  async function save() {
+    if (!currentId) return;
+    const record = { id: currentId, title: title.value.trim() || '未命名笔记', html: cleanHtml(editor.innerHTML), updatedAt: Date.now() };
+    try {
+      await tx('readwrite', store => store.put(record));
+      $('saveState').textContent = '已保存到此浏览器';
+      renderList();
+    } catch {
+      $('saveState').textContent = '保存失败，请检查浏览器存储空间';
+    }
+  }
+  function scheduleSave() {
+    $('saveState').textContent = '正在保存…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 450);
+  }
+  async function renderList() {
+    const records = await tx('readonly', store => store.getAll());
+    records.sort((a, b) => b.updatedAt - a.updatedAt);
+    $('noteList').replaceChildren();
+    for (const note of records) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-current', String(note.id === currentId));
+      button.textContent = note.title;
+      const small = document.createElement('small');
+      small.textContent = new Date(note.updatedAt).toLocaleString();
+      button.append(small);
+      button.onclick = () => openNote(note.id);
+      $('noteList').append(button);
+    }
+  }
+  async function openNote(id) {
+    await save();
+    const note = await tx('readonly', store => store.get(id));
+    if (!note) return;
+    currentId = id;
+    title.value = note.title;
+    editor.innerHTML = cleanHtml(note.html);
+    await renderList();
+    const url = new URL(location.href);
+    url.searchParams.set('id', id);
+    history.replaceState(null, '', url);
+  }
+  async function createNote() {
+    await save();
+    const id = crypto.randomUUID();
+    currentId = id;
+    title.value = '';
+    editor.innerHTML = '';
+    await tx('readwrite', store => store.put({ id, title: '未命名笔记', html: '', updatedAt: Date.now() }));
+    await renderList();
+    title.focus();
+    scheduleSave();
+  }
+  function command(name, value) {
+    editor.focus();
+    if (name === 'foreColor' || name === 'hiliteColor') document.execCommand('styleWithCSS', false, true);
+    document.execCommand(name, false, value);
+    scheduleSave();
+  }
+  async function papers() {
+    if (paperItems.length) return paperItems;
+    const response = await fetch('/api/papers?limit=500&offset=0');
+    if (!response.ok) throw new Error('论文库暂时无法读取');
+    paperItems = (await response.json()).items || [];
+    return paperItems;
+  }
+  function appendLink(paper, page) {
+    const target = '/reader/' + encodeURIComponent(paper.paper_id) + '?from=notes' + (page ? '&page=' + page : '');
+    const label = (paper.title || paper.filename) + (paper.version_label ? ' · ' + paper.version_label : '');
+    const anchor = document.createElement('a');
+    anchor.href = target;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.textContent = label;
+    editor.focus();
+    document.execCommand('insertHTML', false, anchor.outerHTML + ' ');
+    scheduleSave();
+  }
+  async function renderPaperChoices() {
+    const term = $('paperSearch').value.trim().toLocaleLowerCase();
+    const choices = $('paperChoices');
+    choices.replaceChildren();
+    try {
+      const list = await papers();
+      const filtered = list.filter(p => [p.title, p.filename, p.author].some(x => String(x || '').toLocaleLowerCase().includes(term)));
+      if (!filtered.length) {
+        choices.textContent = '没有找到论文。';
+        return;
+      }
+      for (const paper of filtered) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'option');
+        button.textContent = (paper.title || paper.filename) + (paper.version_label ? ' · ' + paper.version_label : '') + ' · ' + paper.page_count + ' 页';
+        button.onclick = () => {
+          const max = Number(paper.page_count) || 1;
+          const pageValue = Number($('paperPage').value);
+          const page = pageValue > 0 ? Math.min(max, Math.trunc(pageValue)) : 0;
+          appendLink(paper, page);
+          $('paperPicker').close();
+        };
+        choices.append(button);
+      }
+    } catch (error) {
+      choices.textContent = error.message;
+    }
+  }
+  function openPicker() {
+    $('paperPage').value = '';
+    $('paperSearch').value = '';
+    renderPaperChoices();
+    $('paperPicker').showModal();
+    $('paperSearch').focus();
+  }
+  document.querySelectorAll('[data-command]').forEach(button => button.onclick = () => command(button.dataset.command));
+  $('fontSize').onchange = () => {
+    editor.focus();
+    document.execCommand('fontSize', false, '7');
+    editor.querySelectorAll('font[size="7"]').forEach(node => {
+      node.removeAttribute('size');
+      node.style.fontSize = $('fontSize').value;
+    });
+    scheduleSave();
+  };
+  $('textColor').oninput = () => command('foreColor', $('textColor').value);
+  $('highlightText').onclick = () => command('hiliteColor', '#fff19a');
+  $('addLink').onclick = openPicker;
+  $('paperSearch').oninput = renderPaperChoices;
+  $('insertCurrentPaper').onclick = async () => {
+    try {
+      const paper = (await papers()).find(item => item.paper_id === params.get('paper'));
+      if (!paper) {
+        $('saveState').textContent = '这篇论文尚未出现在当前论文库中';
+        return;
+      }
+      const page = Number(params.get('page')) || 0;
+      appendLink(paper, page);
+      $('saveState').textContent = '已插入论文链接' + (page ? '，并定位到第 ' + page + ' 页' : '');
+    } catch (error) {
+      $('saveState').textContent = error.message;
+    }
+  };
+  if (params.has('paper')) $('insertCurrentPaper').hidden = false;
+  $('imageFile').onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { alert('目前支持 PNG、JPEG、WebP 图片。'); return; }
+    if (file.size > 5 * 1024 * 1024) { alert('图片不能超过 5 MB。'); return; }
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const image = document.createElement('img');
+    image.src = data;
+    image.alt = '笔记图片';
+    editor.focus();
+    document.execCommand('insertHTML', false, image.outerHTML);
+    scheduleSave();
+  };
+  editor.addEventListener('input', scheduleSave);
+  title.addEventListener('input', scheduleSave);
+  editor.addEventListener('blur', () => { clearTimeout(saveTimer); save(); });
+  title.addEventListener('blur', () => { clearTimeout(saveTimer); save(); });
+  editor.addEventListener('paste', event => {
+    const file = [...(event.clipboardData?.items || [])].find(item => item.type.startsWith('image/'))?.getAsFile();
+    if (!file) {
+      const html = event.clipboardData?.getData('text/html');
+      if (html) {
+        event.preventDefault();
+        document.execCommand('insertHTML', false, cleanHtml(html));
+        scheduleSave();
+      }
+      return;
+    }
+    event.preventDefault();
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { alert('目前支持 PNG、JPEG、WebP 图片。'); return; }
+    if (file.size > 5 * 1024 * 1024) { alert('图片不能超过 5 MB。'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = document.createElement('img');
+      image.src = reader.result;
+      image.alt = '笔记图片';
+      editor.focus();
+      document.execCommand('insertHTML', false, image.outerHTML);
+      scheduleSave();
+    };
+    reader.readAsDataURL(file);
+  });
+  $('newNote').onclick = createNote;
+  $('exportPdf').onclick = () => save().then(() => window.print());
+  $('deleteNote').onclick = async () => {
+    if (!currentId || !confirm('删除这篇笔记？此操作无法撤销。')) return;
+    await tx('readwrite', store => store.delete(currentId));
+    currentId = '';
+    await renderList();
+    await createNote();
+  };
+  (async () => {
+    try {
+      db = await openDb();
+      await renderList();
+      const records = await tx('readonly', store => store.getAll());
+      const requested = params.get('id');
+      if (requested && records.some(note => note.id === requested)) await openNote(requested);
+      else if (records.length) await openNote(records.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+      else await createNote();
+    } catch {
+      $('saveState').textContent = '浏览器不支持本地笔记存储';
+    }
+  })();
+})();

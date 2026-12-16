@@ -27,6 +27,7 @@ from app.tracking import router as tracking_router
 from app.organizer import router as organizer_router
 from app.vision import router as vision_router
 from app.classification import router as classification_router
+from app.workflow_features import router as workflow_router
 
 
 def health() -> dict[str, str]:
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(library_router)
     application.include_router(charts_router)
     application.include_router(discovery_router)
+    application.include_router(workflow_router)
     application.include_router(classification_router)
     for router in (analysis_router, operations_router, jobs_router, tools_router, extensions_router, tracking_router, organizer_router, vision_router):
         application.include_router(router)
@@ -89,6 +91,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_api_route("/", frontend_home, include_in_schema=False)
     application.add_api_route("/reader/{paper_id}", frontend_reader, include_in_schema=False)
     application.add_api_route('/workspace', lambda: FileResponse(FRONTEND_DIR/'workspace.html'), include_in_schema=False)
+    application.add_api_route('/notes', lambda: FileResponse(FRONTEND_DIR/'notes.html'), include_in_schema=False)
+    application.add_api_route('/workbench', lambda: FileResponse(FRONTEND_DIR/'workbench.html'), include_in_schema=False)
+    application.add_api_route('/discover', lambda: FileResponse(FRONTEND_DIR/'discover.html'), include_in_schema=False)
     return application
 
 

@@ -33,7 +33,7 @@ def authenticated_client(settings):
     return client
 
 
-@pytest.mark.parametrize("path", ["/", "/workspace", "/api/jobs", "/api/research/runs", "/api/library/tracking", "/reader/00000000-0000-0000-0000-000000000001", "/assets/reader.js", "/assets/app.js", "/assets/app.css", "/api/papers", "/docs", "/openapi.json"])
+@pytest.mark.parametrize("path", ["/", "/workspace", "/api/jobs", "/api/research/runs", "/api/library/tracking", "/reader/00000000-0000-0000-0000-000000000001", "/notes", "/workbench", "/discover", "/assets/reader.js", "/assets/app.js", "/assets/app.css", "/api/papers", "/docs", "/openapi.json"])
 def test_unauthenticated_visitors_cannot_access_ui_or_data(path):
     client = TestClient(create_app(production_settings()))
     response = client.get(path)
@@ -252,3 +252,13 @@ def test_default_envelope_accepts_full_hundred_mib_file_payload():
     # 100 MiB content plus ordinary multipart overhead passes; over 102 MiB fails.
     assert asyncio.run(run(4096))==(True,100*1024*1024+4096,200)
     assert asyncio.run(run(2*1024*1024+1))[2]==413
+
+
+
+def test_same_origin_reader_and_notes_can_be_embedded_but_other_pages_cannot():
+    client = authenticated_client(production_settings())
+    assert client.get('/notes').headers['x-frame-options'] == 'SAMEORIGIN'
+    assert client.get('/reader/00000000-0000-0000-0000-000000000001').headers['x-frame-options'] == 'SAMEORIGIN'
+    assert client.get('/workbench').headers['x-frame-options'] == 'DENY'
+    assert client.get('/discover').headers['x-frame-options'] == 'DENY'
+    assert client.get('/notes-arbitrary').headers['x-frame-options'] == 'DENY'

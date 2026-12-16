@@ -972,7 +972,7 @@
           <h3>${escapeHtml(paperTitle(paper))}</h3>
           <p>${duplicateText}</p>${window.TraceClassification?.summary(paper) || ""}
           <div class="result-meta"><span>${paper.page_count} 页</span>${paperVersion(paper) ? `<span>${escapeHtml(paperVersion(paper))}</span>` : ""}<span class="status-badge ${status.className}">${status.label}</span></div>
-          <div class="result-actions"><button class="primary-button" type="button" data-result-open="${escapeHtml(paper.paper_id)}">查看原文</button><button class="secondary-button" type="button" data-result-library>返回论文库</button><button class="text-button" type="button" data-upload-again>继续导入</button></div>
+          <div class="result-actions"><button class="primary-button" type="button" data-result-open="${escapeHtml(paper.paper_id)}">查看原文</button><a class="secondary-button" target="_blank" rel="noopener" href="/reader/${encodeURIComponent(paper.paper_id)}?overview=1">AI 速读 ↗</a><button class="secondary-button" type="button" data-result-library>返回论文库</button><button class="text-button" type="button" data-upload-again>继续导入</button></div>
         </div>
       </div>
     `;

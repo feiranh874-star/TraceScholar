@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>论文阅读 · TraceScholar</title>
-    <link rel="stylesheet" href="/assets/app.css?v=22" />
-    <link rel="stylesheet" href="/assets/reader.css?v=7" />
+    <link rel="stylesheet" href="/assets/app.css?v=34" />
+    <link rel="stylesheet" href="/assets/reader.css?v=8" />
     <link rel="stylesheet" href="/assets/vision.css?v=2" />
     <script src="/assets/classification.js?v=2" defer></script><script src="/assets/vendor/katex/katex.min.js?v=0.16.22" defer></script>
     <script src="/assets/vision-ui.js?v=6" defer></script>
     <script src="/assets/reader.js?v=classify-5" defer></script>
     <script src="/assets/reader-figures.js?v=4" defer></script>
-    <script src="/assets/reader-plus.js?v=3" defer></script>
+    <script src="/assets/reader-plus.js?v=4" defer></script>
   <link rel="stylesheet" href="/assets/classification.css?v=1"></head>
   <body class="reader-page">
     <header class="reader-header">
@@ -33,12 +33,14 @@
             <div class="page-controls"><button id="prevPage" aria-label="上一页">←</button><label class="sr-only" for="pageNumber">页码</label><input id="pageNumber" type="number" min="1" value="1" /><span id="pageTotal">/ —</span><button id="nextPage" aria-label="下一页">→</button></div>
             <div class="reader-fit-tools"><button class="reader-fit-button" id="showPageFigures" type="button">查看本页表格与图片</button><button class="reader-fit-button" id="fitWidth" type="button" aria-pressed="true">适应宽度</button><button class="reader-fit-button" id="fitPage" type="button">适应整页</button><label for="readerZoom" class="sr-only">缩放</label><input id="readerZoom" type="range" min="60" max="180" value="100" /><span id="readerZoomLabel">宽度</span></div>
           </div>
-          <div class="reader-canvas" id="readerCanvas"><div class="reader-image-stage"><div class="reader-page-sheet"><img id="originalPdfImage" alt="当前页原版 PDF" /><div id="sourceHighlights" aria-hidden="true"></div></div><span id="imageStatus" role="status">正在加载原版页面…</span></div></div>
+          <div class="reader-canvas" id="readerCanvas"><div class="reader-image-stage"><div class="reader-page-sheet"><img id="originalPdfImage" alt="当前页原版 PDF" /><div id="sourceHighlights" aria-hidden="true"></div><div id="citationLayer" aria-label="本页引用序号"></div></div><span id="imageStatus" role="status">正在加载原版页面…</span></div></div>
           <p class="reader-document-caption" id="readerPageLabel">原版页面 · 第 1 页</p>
         </section>
         <aside class="reader-text-panel" aria-label="分页文字">
           <div class="reader-extra-links"><button id="readerBilingualToggle" type="button">段落与本页翻译 ↓</button></div><label class="reader-field">章节导航<select id="sectionSelect"><option value="">选择章节</option></select></label>
           <div class="reader-text-heading"><h2>本页文字</h2><span id="textOrigin" class="reader-tag"></span></div>
+          <div class="reader-extra-links reader-workspace-actions"><a class="reader-fit-button" id="openResearchNotes" target="_blank" rel="noopener">写研究笔记 ↗</a><a class="reader-fit-button" id="openDualWorkspace" target="_blank" rel="noopener">并排工作区 ↗</a><button class="reader-fit-button" id="quickOverviewButton" type="button">AI 快速解读</button><button id="findCode" type="button">源码仓库</button></div><div id="codeResults" hidden></div>
+          <section class="reader-quick-overview" id="quickOverview" hidden aria-live="polite"><div class="reader-extra-links"><h2>论文速读</h2><span id="quickOverviewStatus" role="status"></span></div><p class="reader-hint">生成时会调用服务器已配置的文本模型，可能产生模型费用。请用原论文核对摘要内容。</p><div id="quickOverviewResults"></div></section>
           <p class="reader-hint" id="textHint">选中下方连续原文，会自动填入阅读区下方的翻译框；图片内文字需先完成 OCR。</p>
           <article id="pageText" class="reader-page-text" aria-live="polite">正在读取本页文字…</article>
 
@@ -52,7 +54,8 @@
         <div class="reader-bilingual"><label class="reader-field">原文（选中段落后可替换）<textarea id="translationSource" rows="12" maxlength="8000" placeholder="选中上方一段文字，或粘贴本页连续原文"></textarea></label><div class="reader-field"><span>译文</span><div id="translationResult" class="reader-translation-result" aria-live="polite">本页尚未翻译。</div></div></div>
       </section>
       <section class="reader-info reader-figures" id="pageFiguresPanel" hidden aria-labelledby="figuresHeading"><div class="reader-extra-links"><h2 id="figuresHeading">本页表格与图片</h2><button id="reloadPageFigures" type="button">重新识别本页图表</button></div><p class="reader-hint">上方显示原版截图，下方显示提取的表格。下载 CSV 可用 Excel 打开；合并单元格和数值请与原图核对。本地提取不调用模型；点击“视觉识别本页”才会发送当前页并计费。</p><div id="pageFiguresResult" aria-live="polite"></div></section>
-      <section class="reader-info" id="readerReferences"><details><summary>参考文献与引用往返</summary><p class="reader-hint">点击本页正文中的引用编号，定位对应条目；返回链接可回到来源页。扫描文字可能漏识别编号。</p><div id="readerReferenceItems"></div></details></section>
+      <section class="reader-info" id="readerReferences"><details><summary>参考文献与引用往返</summary><p class="reader-hint">悬浮引用编号查看题名与出处，点击查询 arXiv 预印本；返回链接可回到来源页。扫描文字可能漏识别编号。</p><div id="readerReferenceItems"></div></details></section>
+      <div id="citationPopover" class="citation-popover" role="dialog" aria-live="polite" hidden></div>
 
     </main>
   </body>

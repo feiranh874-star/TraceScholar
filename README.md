@@ -2,7 +2,7 @@
 
 可信科研助手 Agent，面向论文 PDF 的解析、版本识别、可溯源问答和多论文比较。
 
-> 第六轮新增独立研究工作区、图表来源、版本差异、全文翻译任务、真实工具调用、批量管理和论文追踪。保留表格呈现；图片理解、扫描表格与公式 LaTeX 按用户安排后续接入。最新实现与局限见 [第六轮记录](docs/PHASE6_PROGRESS.md)，统一人工测试见 [测试指南](docs/PHASE6_TEST_GUIDE.md)。
+> 新增研究笔记、并排阅读工作区、主题找论文、论文速读、引用识别与源码链接提取。笔记暂存在当前浏览器；联网检索及 AI 速读按需调用现有服务配置。实现和限制见 [第七轮记录](docs/PHASE7_PROGRESS.md)。
 
 ## 导入上限
 
@@ -14,7 +14,17 @@
 
 网页个人 API Key 配置暂不提供。线上问答、翻译和识图继续使用 Render 环境变量中的模型配置，原有登录保护和上传限制保留。
 
-本轮恢复验证：273 项通过、8 项跳过；生产环境的上传、删除、分类设置、问答、翻译、Agent 与视觉任务使用模拟模型请求检查通过，未产生付费请求。
+第七轮后端回归 286 项通过、8 项跳过，前端回归 58 项通过。模型相关新功能通过模拟模型响应测试，未发送付费模型请求。
+
+## 第七轮新增功能
+
+- 研究笔记支持字号、文字颜色、荧光标记、图片、论文链接、浏览器打印为 PDF。笔记存于当前浏览器 IndexedDB，不会上传或跨设备同步。
+- 并排工作区支持笔记与论文、两篇论文双栏查看。
+- 论文发现根据研究主题检索 arXiv，并显示 Crossref 书目信息；arXiv 结果需确认后导入论文库或收藏夹。
+- 阅读页支持带原文页码、可逐字核对引文的 AI 速读。
+- 原版 PDF 与文本页的引用编号支持悬浮查看题名/出处线索，点击后核对 arXiv 与 Crossref；匹配到 arXiv 后由用户再确认下载导入。
+- 源码仓库提取只显示论文中明确出现的仓库链接，不根据题名猜测对应项目。
+- 论文发现与 AI 速读使用服务器现有文本模型配置，可能产生模型费用。个人 API Key 配置尚未提供。
 
 ## MVP 演示主线
 
@@ -69,7 +79,7 @@ tests/         自动化测试与人工验收记录
 - [ ] 图片深层理解、扫描表格重建与可靠公式 LaTeX
 - [ ] 最终线上与跨设备验收、身份补齐和正式提交
 
-2026-11-16 配置官方样例目录后，后端 146 项、前端 16 项回归通过。真实 DeepSeek 工具调用、细粒度问答、表格问答、单页翻译及 arXiv 搜索/下载已完成小样本检查；作者机构脚注首次不足、修正后复测的记录分别保留。固定检索集和模型回答正确性分开报告，不代表官方全功能验收。详见 [本轮记录](docs/PHASE6_PROGRESS.md)。
+2026-11-16 配置官方样例目录后，后端 146 项、前端 16 项回归通过。真实 DeepSeek 工具调用、细粒度问答、表格问答、单页翻译及 arXiv 搜索/下载已完成小样本检查；作者机构脚注首次不足、修正后复测的记录分别保留。固定检索集和模型回答正确性分开报告，不代表官方全功能验收。详见 [第六轮记录](docs/PHASE6_PROGRESS.md)。
 
 ## 本地启动
 
@@ -106,7 +116,7 @@ uvicorn app.main:app --reload --port 8000
 - 官方 PDF、个人数据、模型密钥、数据库和运行时索引不进入仓库。
 - 毕设平台只复用通用工程能力，不直接复制业务页面和数据库。
 
-前两轮总结见 [第一轮](docs/PHASE1_SUMMARY.md) 和 [第二轮](docs/PHASE2_SUMMARY.md)；后续见 [第三轮记录](docs/PHASE3_PROGRESS.md)、[第四轮总结](docs/PHASE4_SUMMARY.md)、[第四轮历史](docs/PHASE4_PROGRESS.md)、[第五轮记录](docs/PHASE5_PROGRESS.md) 和 [第六轮记录](docs/PHASE6_PROGRESS.md)。原始 32 项任务及第四轮结束时的差距见 [比赛复盘](docs/COMPETITION_GAP_REVIEW.md)，详细路线见 [ROADMAP](docs/ROADMAP.md)，系统边界见 [ARCHITECTURE](docs/ARCHITECTURE.md)。
+第七轮功能与限制见 [第七轮记录](docs/PHASE7_PROGRESS.md)。前两轮总结见 [第一轮](docs/PHASE1_SUMMARY.md) 和 [第二轮](docs/PHASE2_SUMMARY.md)；后续见 [第三轮记录](docs/PHASE3_PROGRESS.md)、[第四轮总结](docs/PHASE4_SUMMARY.md)、[第四轮历史](docs/PHASE4_PROGRESS.md)、[第五轮记录](docs/PHASE5_PROGRESS.md) 和 [第六轮记录](docs/PHASE6_PROGRESS.md)。原始 32 项任务及第四轮结束时的差距见 [比赛复盘](docs/COMPETITION_GAP_REVIEW.md)，详细路线见 [ROADMAP](docs/ROADMAP.md)，系统边界见 [ARCHITECTURE](docs/ARCHITECTURE.md)。
 组委会样例回归结果见 [docs/OFFICIAL_ACCEPTANCE.md](docs/OFFICIAL_ACCEPTANCE.md)。
 
 ## 本轮验收与交付草稿

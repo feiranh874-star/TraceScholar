@@ -144,7 +144,7 @@ class DemoGuardMiddleware:
                 response_headers = list(message.get("headers", []))
                 response_headers.extend([
                     (b"x-content-type-options", b"nosniff"),
-                    (b"x-frame-options", b"SAMEORIGIN" if path.endswith("/source.pdf") else b"DENY"),
+                    (b"x-frame-options", b"SAMEORIGIN" if path.endswith("/source.pdf") or path.startswith("/reader/") or path == "/notes" else b"DENY"),
                     (b"referrer-policy", b"same-origin"),
                 ])
                 if self.settings.demo_password:

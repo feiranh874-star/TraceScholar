@@ -8,6 +8,7 @@ import uuid
 import pymupdf as fitz
 from fastapi import APIRouter, HTTPException, Query, Response
 from app import papers
+from app.reference_hints import lookup_hints
 
 router=APIRouter(prefix='/api/papers',tags=['document-analysis'])
 _SLOT=threading.BoundedSemaphore(1)
@@ -34,7 +35,7 @@ def references(paper_id):
         number=page.get('page',0)
         if last_numbered and number>last_numbered:break
         for line in page.get('text','').splitlines():
-            if re.fullmatch(r'\s*(?:\d+[. ]+)?(?:References|Bibliography)\s*',line,re.I):
+            if re.fullmatch(r'\s*(?:\d+[. ]+)?(?:References|Bibliography|参考文献)\s*',line,re.I):
                 active=True; continue
             if not active and starts and number>=min(starts): active=True
             if not active: continue
@@ -201,7 +202,10 @@ def page_analysis(paper_id:uuid.UUID,page_number:int):
 
 @router.get('/{paper_id}/references')
 def paper_references(paper_id:uuid.UUID):
-    return {'items':references(paper_id),'notice':'编号参考文献抽取；未匹配不代表原文没有引用。'}
+    items = references(paper_id)
+    for item in items:
+        item['lookup'] = lookup_hints(item['text'])
+    return {'items':items,'notice':'编号参考文献抽取；未匹配不代表原文没有引用。'}
 
 
 @router.get('/{paper_id}/crop/{page_number}')

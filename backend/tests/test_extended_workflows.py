@@ -291,3 +291,74 @@ def test_reference_context_exposes_offline_lookup_hints_and_preserves_original_s
     assert item['lookup']['title']=='A controlled reference example'
     assert any('IEEE Xplore' in place for place in item['lookup']['suggested_places'])
     assert item['source']['paper_id']==pid
+
+
+def test_citation_overlay_and_explicit_repository_extraction(client):
+    text = (
+        'Introduction. Earlier methods are described in [1].\n'
+        'References\n'
+        '[1] A. Author. Retrieval for Research. Journal of Systems, 2024.\n'
+        'Code: https://github.com/example/research-retrieval.git'
+    )
+    paper = upload(client, text=text)
+    pid = paper['paper_id']
+    refs = client.get(f'/api/papers/{pid}/references')
+    assert refs.status_code == 200
+    assert refs.json()['items'][0]['lookup']['notice']
+    boxes = client.get(f'/api/papers/{pid}/citation-boxes/1')
+    assert boxes.status_code == 200
+    assert any(item['label'] == '1' for item in boxes.json()['items'])
+    repositories = client.get(f'/api/papers/{pid}/repositories').json()['items']
+    assert repositories == [{'url': 'https://github.com/example/research-retrieval', 'page': 1}]
+
+
+def test_repository_extraction_does_not_misread_a_host_in_another_url(client):
+    paper = upload(client, text='See https://example.org/github.com/wrong/repo for an unrelated page.')
+    result = client.get(f"/api/papers/{paper['paper_id']}/repositories").json()
+    assert result['items'] == []
+
+
+def test_quick_overview_requires_a_verifiable_verbatim_excerpt(client, monkeypatch):
+    from app import workflow_features
+    paper = upload(client, text='Introduction. This paper studies reliable evidence retrieval for scientific research.')
+    monkeypatch.setattr(workflow_features, 'complete_messages', lambda *a, **k: json.dumps({
+        'items': [{'topic': '研究问题', 'explanation': '研究科学文献检索。', 'page': 1,
+                   'quote': 'This paper studies reliable evidence retrieval for scientific research.'}]
+    }))
+    response = client.post(f"/api/papers/{paper['paper_id']}/quick-overview", json={})
+    assert response.status_code == 200, response.text
+    assert response.json()['items'][0]['source']['page'] == 1
+    monkeypatch.setattr(workflow_features, 'complete_messages', lambda *a, **k: json.dumps({
+        'items': [{'topic': '研究问题', 'explanation': 'unsupported', 'page': 1,
+                   'quote': 'A sentence that does not occur in the paper.'}]
+    }))
+    response = client.post(f"/api/papers/{paper['paper_id']}/quick-overview", json={})
+    assert response.status_code == 502
+
+
+def test_research_discovery_falls_back_to_user_terms_when_model_json_is_invalid(client, monkeypatch):
+    from app import discovery
+    monkeypatch.setattr(discovery, 'complete_messages', lambda *a, **k: 'not json')
+    monkeypatch.setattr(discovery, '_query_arxiv', lambda params: [])
+    monkeypatch.setattr(discovery, '_crossref_search', lambda terms: [])
+    response = client.post('/api/library/research-search', json={'instruction': 'retrieval augmented generation'})
+    assert response.status_code == 200
+    assert response.json()['search_terms'] == 'retrieval augmented generation'
+
+
+def test_reference_discovery_shows_crossref_publication_when_no_arxiv_match(client, monkeypatch):
+    monkeypatch.setattr(discovery, '_query_arxiv', lambda params: [])
+    monkeypatch.setattr(discovery, '_crossref_search', lambda query: [{
+        'title': 'A Reliable Method for Scientific Retrieval',
+        'authors': ['Ada Author'], 'year': 2024, 'venue': 'Journal of Research',
+        'publisher': 'Example Press', 'doi': '10.1234/example', 'url': 'https://doi.org/10.1234/example',
+        'score': 42,
+    }])
+    response = client.post('/api/library/reference-discovery', json={
+        'reference': 'Ada Author. A Reliable Method for Scientific Retrieval. Journal of Research. 2024.'
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert data['status'] == 'crossref_found'
+    assert data['item']['venue'] == 'Journal of Research'
+    assert '没有确认到 arXiv' in data['notice']
