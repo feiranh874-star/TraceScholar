@@ -129,33 +129,18 @@
     priorTabIndex = null;
   }
   function shadeAround(rect) {
-    const padding = 9;
-    const left = Math.max(0, rect.left - padding);
-    const top = Math.max(0, rect.top - padding);
-    const right = Math.min(innerWidth, rect.right + padding);
-    const bottom = Math.min(innerHeight, rect.bottom + padding);
-    const [topPanel, leftPanel, rightPanel, bottomPanel] = shades;
-    Object.assign(topPanel.style, { left: '0px', top: '0px', width: innerWidth + 'px', height: top + 'px' });
-    Object.assign(leftPanel.style, { left: '0px', top: top + 'px', width: left + 'px', height: Math.max(0, bottom - top) + 'px' });
-    Object.assign(rightPanel.style, { left: right + 'px', top: top + 'px', width: Math.max(0, innerWidth - right) + 'px', height: Math.max(0, bottom - top) + 'px' });
-    Object.assign(bottomPanel.style, { left: '0px', top: bottom + 'px', width: innerWidth + 'px', height: Math.max(0, innerHeight - bottom) + 'px' });
+    // Keep the guide overlay independent of the target's exact dimensions.
+    // A full-page dim layer plus a soft target glow avoids misaligned cutout edges.
+    void rect;
   }
-  function positionPopover(rect) {
-    popover.classList.remove('guide-below', 'guide-above');
-    popover.style.left = '12px';
-    popover.style.top = '12px';
-    const width = Math.min(368, innerWidth - 24);
-    popover.style.width = width + 'px';
-    const height = popover.offsetHeight;
-    const left = Math.max(12, Math.min(innerWidth - width - 12, rect.left + Math.min(20, rect.width / 2)));
-    const below = rect.bottom + height + 25 <= innerHeight;
-    const top = below ? rect.bottom + 18 : Math.max(12, rect.top - height - 18);
-    const arrowX = Math.max(22, Math.min(width - 24, rect.left + rect.width / 2 - left));
-    popover.style.left = left + 'px';
-    popover.style.top = top + 'px';
-    popover.style.setProperty('--guide-arrow-x', arrowX + 'px');
-    popover.classList.add(below ? 'guide-below' : 'guide-above');
+  function positionPopover() {
+    popover.style.left = 'auto';
+    popover.style.right = innerWidth <= 600 ? '12px' : '24px';
+    popover.style.top = 'auto';
+    popover.style.bottom = innerWidth <= 600 ? '64px' : '78px';
+    popover.style.width = Math.min(368, innerWidth - 24) + 'px';
   }
+
   function revealCatalog() {
     visit('tools');
     const host = document.getElementById('view-tools');
@@ -208,7 +193,7 @@
     progressTrack.setAttribute('aria-valuenow', String(progressValue));
     back.disabled = index === 0;
     next.textContent = index === tour.steps.length - 1 ? '完成指引' : '下一步';
-    positionPopover(rect);
+    positionPopover();
   }
   function finish() {
     active = false;
