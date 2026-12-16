@@ -42,7 +42,10 @@
     button.onclick=()=>setCollapsed(!document.body.classList.contains('sidebar-is-collapsed'),true);
   }
   function navigation() {
-    return '<nav class="tools-navigation" aria-label="科研工具"><a class="nav-item research-tools-link" href="/?view=tools"><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a></nav>';
+    if(document.body.classList.contains('has-tool-sidebar')) {
+      return '<nav class="tools-navigation" aria-label="科研工具"><a class="nav-item research-tools-link" href="/?view=tools"><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a></nav>';
+    }
+    return '<nav class="tools-navigation" aria-label="科研工具"><a class="nav-item research-tools-link" href="/?view=tools" data-view="tools"><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a></nav>';
   }
   function mount() {
     document.querySelectorAll('[data-tools-navigation]').forEach(host => {

@@ -6,9 +6,11 @@
     <meta name="description" content="TraceScholar 可信科研助手 Agent" />
     <title>TraceScholar · 可信科研助手</title>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/assets/app.css?v=22" />
-    <link rel="stylesheet" href="/assets/tools-nav.css?v=5" />
-  <link rel="stylesheet" href="/assets/classification.css?v=1"></head>
+    <link rel="stylesheet" href="/assets/app.css?v=35" />
+    <link rel="stylesheet" href="/assets/tools-nav.css?v=6" />
+    <link rel="stylesheet" href="/assets/classification.css?v=1" />
+    <link rel="stylesheet" href="/assets/onboarding.css?v=1" />
+  </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
@@ -27,9 +29,9 @@
           <button class="nav-item" data-view="research"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5M8 9h5M8 12h3"/></svg></span>证据检索</button>
         </nav>
 
-        <div class="nav-section-label">科研应用</div>
+        <div class="nav-section-label" data-guide="research-group">科研应用</div>
         <div data-tools-navigation></div>
-        <div class="nav-section-label">效率工具</div>
+        <div class="nav-section-label" data-guide="efficiency-group">效率工具</div>
         <a class="nav-item" href="/notes"><span class="nav-icon" aria-hidden="true">✎</span>研究笔记</a>
         <a class="nav-item" href="/workbench"><span class="nav-icon" aria-hidden="true">▣</span>并排工作区</a>
         <a class="nav-item" href="/discover"><span class="nav-icon" aria-hidden="true">⌕</span>论文发现</a>
@@ -143,9 +145,10 @@
     <input type="file" id="collectionFileInput" accept="application/pdf,.pdf" multiple hidden />
     <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden />
     <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-    <script src="/assets/classification.js?v=2" defer></script><script src="/assets/tools-nav.js?v=5" defer></script>
+    <script src="/assets/classification.js?v=2" defer></script><script src="/assets/tools-nav.js?v=7" defer></script>
     <script src="/assets/library-ui.js?v=7" defer></script>
     <script src="/assets/batch-import.js?v=4" defer></script>
-    <script src="/assets/app.js?v=35" defer></script>
+    <script src="/assets/app.js?v=36" defer></script>
+    <script src="/assets/onboarding.js?v=1" defer></script>
   </body>
 </html>

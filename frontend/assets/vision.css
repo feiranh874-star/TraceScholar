@@ -1,4 +1,4 @@
-.vision-panel{min-width:0;margin:24px 0;padding:22px;border:1px solid #dcd8f4;border-radius:12px;background:#faf9ff;color:#39415a;overflow:hidden}
+.vision-panel{min-width:0;margin:24px 0;padding:22px;border:1px solid #d4e2d5;border-radius:12px;background:#faf9ff;color:#39415a;overflow:hidden}
 .vision-panel h3{margin:0;font-size:17px}.vision-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}.vision-actions h3{flex:1;min-width:200px}
 .vision-hint{font-size:13px;color:#70778c;line-height:1.8}.vision-warning{font-size:13px;line-height:1.8;background:#fff4df;padding:10px;border-radius:6px}
 .vision-card{min-width:0;padding:18px;margin:18px 0;border:1px solid #e1e3ec;border-radius:10px;background:white}.vision-card h4{margin:0 0 14px}.vision-card>p{line-height:1.8;overflow-wrap:anywhere}.vision-card>a{display:block;margin:12px 0}

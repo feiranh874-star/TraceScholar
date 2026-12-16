@@ -1232,7 +1232,10 @@
       elements.sidebar.classList.contains("is-open") ? closeMobileNavigation() : openMobileNavigation();
     });
 
-    all(".nav-item[data-view]").forEach((button) => button.addEventListener("click", () => navigateTo(button.dataset.view)));
+    all(".nav-item[data-view]").forEach((button) => button.addEventListener("click", (event) => {
+      if (button.tagName === "A") event.preventDefault();
+      navigateTo(button.dataset.view);
+    }));
 
     elements.searchInput.addEventListener("input", () => {
       elements.librarySearch.value = elements.searchInput.value;
