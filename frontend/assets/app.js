@@ -1,7 +1,6 @@
 (() => {
   "use strict";
 
-  const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
   const viewLabels = {
     tools: { eyebrow: "有来源的研究辅助", title: "研究工具" },
     overview: { eyebrow: "研究资料总览", title: "科研工作台" },
@@ -14,10 +13,8 @@
     papers: [],
     total: 0,
     activeView: "overview",
-    uploading: false,
     importCollection: null,
     collectionPickerTarget: null,
-    pendingUpload: null,
     retrieving: false,
     answering: false,
     comparisonMode: false,
@@ -49,11 +46,6 @@
     libraryEmpty: byId("libraryEmpty"),
     libraryPagination: byId("libraryPagination"),
     refreshPapers: byId("refreshPapers"),
-    fileInput: byId("fileInput"),
-    largeDropzone: byId("largeDropzone"),
-    uploadProgress: byId("uploadProgress"),
-    uploadFilename: byId("uploadFilename"),
-    uploadResult: byId("uploadResult"),
     researchForm: byId("researchForm"),
     researchQuestion: byId("researchQuestion"),
     researchPaperScope: byId("researchPaperScope"),
@@ -902,8 +894,6 @@
       state.total = Math.max(0, state.total - 1);
       state.comparisonPaperIds = state.comparisonPaperIds.filter(id => id !== paperId);
       if (elements.researchPaperScope.value === paperId) elements.researchPaperScope.value = "";
-      state.pendingUpload = null;
-      resetUploadPanel();
       clearAnswer();
       elements.evidenceResults.innerHTML = '<div class="evidence-empty">论文库已更新，请重新检索。</div>';
       elements.evidenceCount.textContent = "等待检索";
@@ -928,65 +918,6 @@
     window.open(`/reader/${encodeURIComponent(paperId)}?${query}`, "_blank", "noopener");
   }
 
-  function validateUpload(file) {
-    if (!file) return "没有选择文件。";
-    const looksLikePdf = file.type === "application/pdf" || file.name.toLocaleLowerCase().endsWith(".pdf");
-    if (!looksLikePdf) return "请选择 PDF 文件。";
-    if (file.size > MAX_UPLOAD_BYTES) return "文件超过 100 MiB 上传限制。";
-    if (file.size === 0) return "不能上传空文件。";
-    return "";
-  }
-
-  function showUploadProgress(file) {
-    elements.largeDropzone.classList.add("is-hidden");
-    elements.uploadResult.classList.add("is-hidden");
-    elements.uploadProgress.classList.remove("is-hidden");
-    elements.uploadFilename.textContent = `正在处理：${file.name}`;
-  }
-
-  function showUploadResult(paper, success = true, errorMessage = "") {
-    elements.uploadProgress.classList.add("is-hidden");
-    elements.uploadResult.classList.remove("is-hidden");
-    if (!success) {
-      elements.uploadResult.innerHTML = `
-        <div class="result-card result-error">
-          <span class="result-icon" aria-hidden="true">!</span>
-          <div><strong>导入失败</strong><p>${escapeHtml(errorMessage)}</p><button class="secondary-button" type="button" data-upload-again>重新选择</button></div>
-        </div>
-      `;
-      return;
-    }
-
-    const status = statusInfo(paper.parse_status);
-    const relationNotice = versionRelationNotice(paper);
-    const duplicateText = paper.duplicate
-      ? "这篇论文已经在资料库中，本次未重复保存。"
-      : paper.needs_ocr_pages?.length
-        ? `文件已保存，${paper.needs_ocr_pages.length} 页扫描文字待识别。点击“查看原文”，在阅读页启动 OCR。`
-        : relationNotice || "论文已保存，并完成逐页文本提取。";
-    elements.uploadResult.innerHTML = `
-      <div class="result-card result-success">
-        <span class="result-icon" aria-hidden="true">✓</span>
-        <div class="result-copy">
-          <span class="section-kicker">${paper.duplicate ? "已识别重复文件" : "导入成功"}</span>
-          <h3>${escapeHtml(paperTitle(paper))}</h3>
-          <p>${duplicateText}</p>${window.TraceClassification?.summary(paper) || ""}
-          <div class="result-meta"><span>${paper.page_count} 页</span>${paperVersion(paper) ? `<span>${escapeHtml(paperVersion(paper))}</span>` : ""}<span class="status-badge ${status.className}">${status.label}</span></div>
-          <div class="result-actions"><button class="primary-button" type="button" data-result-open="${escapeHtml(paper.paper_id)}">查看原文</button><a class="secondary-button" target="_blank" rel="noopener" href="/reader/${encodeURIComponent(paper.paper_id)}?overview=1">AI 速读 ↗</a><button class="secondary-button" type="button" data-result-library>返回论文库</button><button class="text-button" type="button" data-upload-again>继续导入</button></div>
-        </div>
-      </div>
-    `;
-  }
-
-  function resetUploadPanel({ choose = false } = {}) {
-    state.pendingUpload = null;
-    elements.uploadProgress.classList.add("is-hidden");
-    elements.uploadResult.classList.add("is-hidden");
-    elements.largeDropzone.classList.remove("is-hidden");
-    elements.fileInput.value = "";
-    if (choose) elements.fileInput.click();
-  }
-
   function setImportCollection(collection) {
     state.importCollection = collection ? {id: collection.id, name: collection.name} : null;
     const notice = byId("importCollectionNotice");
@@ -995,82 +926,9 @@
   }
 
   function chooseCollectionUpload(collection) {
-    if (state.uploading) { showToast("请等待当前上传完成。", "error"); return; }
     state.collectionPickerTarget = {id: collection.id, name: collection.name};
     byId("collectionFileInput").value = "";
     byId("collectionFileInput").click();
-  }
-
-  async function uploadFile(file, decision = {}) {
-    const validationError = validateUpload(file);
-    if (validationError) {
-      showToast(validationError, "error");
-      return;
-    }
-    if (state.uploading) {
-      showToast("当前已有文件正在处理，请稍候。", "error");
-      return;
-    }
-
-    state.uploading = true;
-    navigateTo("import");
-    showUploadProgress(file);
-    const savedAutoClassify = state.pendingUpload?.autoClassify;
-    const savedNotes = state.pendingUpload?.notes;
-    const collection = state.pendingUpload ? state.pendingUpload.collection : state.importCollection;
-    state.pendingUpload = null;
-    const formData = new FormData();
-    formData.append("file", file, file.name);
-    const notes = savedNotes ?? byId("importNotes").value;
-    formData.append("notes", notes);
-    if (collection) formData.append("collection_id", collection.id);
-    formData.append("conflict_action", decision.action || "ask");
-    if (decision.target) {
-      formData.append("target_paper_id", decision.target.paper_id);
-      formData.append("target_sha256", decision.target.sha256);
-    }
-
-    try {
-      const autoClassify = savedAutoClassify ?? await window.TraceClassification.read();
-      formData.append("auto_classify", String(autoClassify));
-      const response = await fetch("/api/papers", { method: "POST", body: formData });
-      if (response.status === 409 && !decision.action) {
-        const conflict = await response.json();
-        if (conflict.conflict) {
-          state.pendingUpload = { file, conflict, notes, collection, autoClassify };
-          elements.uploadProgress.classList.add("is-hidden");
-          elements.uploadResult.classList.remove("is-hidden");
-          const newer = conflict.recommendation === "keep_existing_newer";
-          elements.uploadResult.innerHTML = `<div class="result-card version-conflict"><div class="result-copy">
-            <span class="section-kicker">发现关联论文 · 尚未入库</span>
-            <h3>${newer ? "资料库中已有更新版本" : "请确认如何保存这份资料"}</h3>
-            <p class="conflict-incoming">本次：${escapeHtml(conflict.incoming.filename)} · ${escapeHtml(conflict.incoming.version_label || "版本未知")}</p>
-            <div class="conflict-matches">${conflict.matches.map(m => `<article class="conflict-match"><strong>${escapeHtml(paperTitle(m.paper))}</strong><span>${escapeHtml(m.paper.version_label || "版本未知")} · ${m.basis === "content_overlap" ? "正文相似" : m.basis === "identifier_and_content" ? "标识与正文匹配" : "论文标识匹配"} · 正文重合率 ${Math.round(m.score * 100)}%</span></article>`).join("")}</div>
-            <p>${newer ? "建议保留库中新版。可取消本次导入，或保留两版用于对照。" : "相似内容可能属于不同工作，请先核对再选择。"}</p>
-            <div class="result-actions"><button class="primary-button" type="button" data-version-action="cancel">取消本次导入</button>
-            <button class="secondary-button" type="button" data-version-action="keep_both">保留两个版本</button></div>
-            <details class="conflict-replace"><summary>替换指定记录</summary><p>目标将退出论文库，旧文件继续保留供历史引用查看。上传旧版会使当前库使用旧版，请谨慎确认。</p>
-            <select id="replaceTarget">${conflict.matches.map(m => `<option value="${escapeHtml(m.paper.paper_id)}">${escapeHtml(m.paper.filename)} ${escapeHtml(m.paper.version_label || "")}</option>`).join("")}</select>
-            <button class="secondary-button" type="button" data-version-action="replace">确认替换所选记录</button></details>
-          </div></div>`;
-          return;
-        }
-      }
-      if (!response.ok) throw await responseError(response);
-      const paper = await response.json();
-      state.pendingUpload = null;
-      if (!paper.duplicate) byId("importNotes").value = "";
-      showUploadResult(paper, true);
-      await loadPapers({ quiet: true });
-      showToast(collection ? "已收纳到“" + collection.name + "”，论文也保留在全部论文中。" : paper.duplicate ? "论文已存在，已为你打开原有记录。" : "论文导入成功。", "success");
-    } catch (error) {
-      const message = friendlyError(error, "文件导入失败，请重试。");
-      showUploadResult(null, false, message);
-      showToast(message, "error");
-    } finally {
-      state.uploading = false;
-      elements.fileInput.value = "";
-    }
   }
 
   function renderToolPapers() {
@@ -1190,36 +1048,6 @@
     });
   }
 
-  function bindDropzone(dropzone) {
-    const openPicker = () => {
-      if (!state.uploading) elements.fileInput.click();
-    };
-    dropzone.addEventListener("click", openPicker);
-    dropzone.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        openPicker();
-      }
-    });
-    ["dragenter", "dragover"].forEach((eventName) => {
-      dropzone.addEventListener(eventName, (event) => {
-        event.preventDefault();
-        if (!state.uploading) dropzone.classList.add("is-dragging");
-      });
-    });
-    ["dragleave", "drop"].forEach((eventName) => {
-      dropzone.addEventListener(eventName, (event) => {
-        event.preventDefault();
-        dropzone.classList.remove("is-dragging");
-      });
-    });
-    dropzone.addEventListener("drop", (event) => {
-      const files = Array.from(event.dataTransfer?.files || []);
-      if (files.length > 1) { navigateTo("import"); window.TraceBatch.addFiles(files); }
-      else uploadFile(files[0]);
-    });
-  }
-
   function bindEvents() {
     byId("buildGraph").addEventListener("click", buildCitationGraph);
     byId("recommendPapers").addEventListener("click", recommendLocalPapers);
@@ -1282,17 +1110,14 @@
     });
     byId("clearComparisonAll").addEventListener("click", () => {elements.comparisonPaperList.querySelectorAll("input[type=checkbox]").forEach(input => {input.checked=false;});refreshComparisonSelection();});
     elements.researchCompare.addEventListener("click", generateComparison);
-    elements.fileInput.addEventListener("change", () => uploadFile(elements.fileInput.files?.[0]));
     byId("collectionFileInput").addEventListener("change", () => {
       const files = Array.from(byId("collectionFileInput").files || []);
       if (!files.length) return;
       setImportCollection(state.collectionPickerTarget);
-      resetUploadPanel();
+      state.collectionPickerTarget = null;
       navigateTo("import");
-      if (files.length > 1) window.TraceBatch.addFiles(files);
-      else { window.TraceBatch.setMode(false); uploadFile(files[0]); }
+      window.TraceBatch.addFiles(files);
     });
-    bindDropzone(elements.largeDropzone);
 
     document.addEventListener("click", (event) => {
       const pageButton = event.target.closest("[data-library-page]");
@@ -1307,21 +1132,11 @@
       if (deleteButton) { deletePaper(deleteButton.dataset.deletePaper); return; }
       const importButton = event.target.closest("[data-import-arxiv]");
       if (importButton) importArxiv(importButton);
-      const versionAction = event.target.closest("[data-version-action]");
-      if (versionAction && state.pendingUpload && !state.uploading) {
-        const { file, conflict } = state.pendingUpload;
-        const action = versionAction.dataset.versionAction;
-        if (action === "cancel") { state.pendingUpload = null; resetUploadPanel(); showToast("已保留原记录，本次未导入。", "success"); }
-        else {
-          const target = conflict.matches.find(m => m.paper.paper_id === byId("replaceTarget")?.value)?.paper;
-          uploadFile(file, { action, target });
-        }
-      }
       if (event.target.closest("[data-go-import]")) {
-        if (!state.uploading && !state.pendingUpload) setImportCollection(null);
+        setImportCollection(null);
         navigateTo("import");
       }
-      if (event.target.closest("[data-clear-import-collection]") && !state.uploading && !state.pendingUpload) setImportCollection(null);
+      if (event.target.closest("[data-clear-import-collection]")) setImportCollection(null);
       if (event.target.closest("[data-go-library]")) navigateTo("library");
 
       const paperButton = event.target.closest("[data-paper-id]");
@@ -1332,7 +1147,6 @@
       const evidenceOpen = event.target.closest("[data-evidence-paper]");
       if (evidenceOpen) openPaper(evidenceOpen.dataset.evidencePaper, evidenceOpen, evidenceOpen.dataset.evidencePage);
       if (event.target.closest("[data-result-library]")) navigateTo("library");
-      if (event.target.closest("[data-upload-again]")) resetUploadPanel({ choose: true });
       if (event.target.closest("[data-clear-search]")) {
         elements.searchInput.value = "";
         elements.librarySearch.value = "";

@@ -20,7 +20,7 @@ test('optional guided tour is available on the app and each main feature page', 
 
 test('main walkthrough explains core navigation and new feature pages in order', () => {
   const mainTour = guide.slice(guide.indexOf("'/':"), guide.indexOf("'/reader':"));
-  const titles = ['导入论文', '论文库', '证据检索与问答', '研究工具目录', '研究笔记', '并排工作区', '论文发现'];
+  const titles = ['导入论文', '论文库', '证据检索与问答', '研究工具目录', '研究笔记', '论文发现'];
   let previous = -1;
   for (const title of titles) {
     const current = mainTour.indexOf("title: '" + title + "'");
@@ -29,6 +29,8 @@ test('main walkthrough explains core navigation and new feature pages in order',
   }
   assert.match(guide, /下一步/);
   assert.match(guide, /上一步/);
+  assert.doesNotMatch(mainTour, /并排工作区/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /href="\/workbench"/);
 });
 
 test('sidebar typography and interface accents use the sage theme', () => {

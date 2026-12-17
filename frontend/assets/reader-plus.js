@@ -343,8 +343,6 @@
   el('quickOverviewButton').onclick = runOverview;
   el('findCode').onclick = loadRepositories;
   const params = new URLSearchParams(location.search);
-  el('openResearchNotes').href = '/notes?paper=' + encodeURIComponent(paperId) + '&page=' + entryPage;
-  el('openDualWorkspace').href = '/workbench?paper=' + encodeURIComponent(paperId);
   const observer = new MutationObserver(() => changedPage());
   observer.observe(el('readerPageLabel'), { childList: true, subtree: true, characterData: true });
   const textObserver = new MutationObserver(() => {

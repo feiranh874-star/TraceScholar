@@ -43,7 +43,7 @@ test('OCR stops polling deleted papers',async()=>{
   assert.deepEqual(h.timers,[]);
 });
 test('evidence opens a new tab and preserves page and return destination',()=>{
-  const start=app.indexOf('  function openPaper('),end=app.indexOf('  function validateUpload(',start);
+  const start=app.indexOf('  function openPaper('),end=app.indexOf('  function setImportCollection(',start);
   let url, target, features;
   const open=vm.runInNewContext(`${app.slice(start,end)}\nopenPaper`,{state:{activeView:'research'},URLSearchParams,window:{open:(value,t,f)=>{url=value;target=t;features=f;}}});
   open('paper-id',null,4);

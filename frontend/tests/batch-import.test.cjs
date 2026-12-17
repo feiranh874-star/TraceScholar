@@ -55,3 +55,12 @@ test('accepts exactly 100 files totalling 100 MiB and rejects the next file',()=
  assert.equal(context.queue.length,1);
  assert.match(cells.batchUploadStatus.textContent,/超过 100 MiB/);
 });
+
+test('single PDFs use the same import queue as multi-file uploads',()=>{
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ assert.match(html,/id="batchFileInput" type="file" multiple/);
+ assert.match(html,/选择或拖入一篇或多篇 PDF/);
+ assert.doesNotMatch(html,/单篇导入/);
+ assert.doesNotMatch(html,/id="singleImportTab"/);
+ assert.match(source,/queue\.length === 1 \? '开始导入' : '开始批量导入'/);
+});

@@ -46,7 +46,6 @@
         for (const attribute of [...child.attributes]) child.removeAttribute(attribute.name);
         for (const [key, value] of Object.entries(keep)) child.setAttribute(key, value);
         if (child.tagName === 'A') {
-          if (child.getAttribute('href')?.startsWith('/reader/')) child.setAttribute('target', '_blank');
           child.setAttribute('rel', 'noopener noreferrer');
         }
         walk(child);
@@ -66,6 +65,7 @@
       $('saveState').textContent = '保存失败，请检查浏览器存储空间';
     }
   }
+  window.TraceNotes = { save };
   function scheduleSave() {
     $('saveState').textContent = '正在保存…';
     clearTimeout(saveTimer);
@@ -128,7 +128,6 @@
     const label = (paper.title || paper.filename) + (paper.version_label ? ' · ' + paper.version_label : '');
     const anchor = document.createElement('a');
     anchor.href = target;
-    anchor.target = '_blank';
     anchor.rel = 'noopener noreferrer';
     anchor.textContent = label;
     editor.focus();
@@ -245,6 +244,19 @@
     scheduleSave();
   };
   editor.addEventListener('input', scheduleSave);
+  editor.addEventListener('click', async event => {
+    const anchor = event.target.closest('a[href^="/reader/"]');
+    if (!anchor || !editor.contains(anchor)) return;
+    const target = new URL(anchor.href, location.origin);
+    const match = target.pathname.match(/^\/reader\/([\w-]+)$/);
+    if (!match || target.origin !== location.origin) return;
+    event.preventDefault();
+    await save();
+    const page = Number(target.searchParams.get('page')) || 1;
+    const query = new URLSearchParams({ mode: 'note-paper', paper: match[1], page: String(page), note: currentId,
+      return: '/notes?id=' + encodeURIComponent(currentId) });
+    location.assign('/workbench?' + query);
+  });
   title.addEventListener('input', scheduleSave);
   editor.addEventListener('blur', () => { clearTimeout(saveTimer); save(); });
   title.addEventListener('blur', () => { clearTimeout(saveTimer); save(); });

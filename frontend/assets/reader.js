@@ -197,6 +197,14 @@
     el('returnToReader').onclick=()=>{el('readerCanvas').scrollIntoView({behavior:'smooth',block:'center'});};
     el('translatePageButton').onclick=()=>translateCurrentPage();
     el('resumePageTranslation').onclick=()=>translateCurrentPage(true);
+    el('openResearchNotes').addEventListener('click',()=>{
+      const topWindow=window.top;
+      const returnPath=topWindow!==window.self?topWindow.location.pathname+topWindow.location.search:location.pathname+location.search;
+      const query=new URLSearchParams({mode:'note-paper',paper:paperId,page:String(state.page),return:returnPath});
+      if(topWindow!==window.self){const note=new URLSearchParams(topWindow.location.search).get('note');if(note)query.set('note',note);}
+      const destination='/workbench?'+query.toString();
+      if(topWindow!==window.self)topWindow.location.assign(destination);else location.assign(destination);
+    });
     addEventListener('pagehide',()=>{clearTimeout(state.poll);clearTimeout(state.translationPoll);});
     addEventListener('pageshow',event=>{if(event.persisted){pollOcr();if(state.translationJob)pollTranslationJob();}});
     try{await refreshPaper();await loadPage(params.get('page')||1);await pollOcr();

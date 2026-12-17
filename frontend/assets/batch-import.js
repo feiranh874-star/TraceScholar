@@ -24,9 +24,7 @@
     return message;
   }
   function setMode(batch) {
-    el('singleImportTab').setAttribute('aria-selected', !batch); el('singleImportTab').classList.toggle('is-active', !batch);
-    el('batchImportTab').setAttribute('aria-selected', batch); el('batchImportTab').classList.toggle('is-active', batch);
-    el('singleImportArea').hidden = batch; el('batchImportPanel').hidden = !batch;
+    if (batch) el('batchImportPanel').hidden = false;
   }
   async function request(url, body) {
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 60000);
@@ -44,7 +42,7 @@
     el('batchQueueSummary').textContent = queue.length ? '待上传 ' + queue.length + ' 篇 · 合计 ' + size(queue.reduce((sum, f) => sum + f.size, 0)) : '还没有选择文件';
     el('batchQueue').innerHTML = queue.map((file, i) => '<div class="batch-queue-row"><span class="batch-file-icon" aria-hidden="true"></span><span><strong>' + esc(file.name) + '</strong><small>' + size(file.size) + '</small></span><button type="button" class="text-button" data-remove-batch="' + i + '" aria-label="移除 ' + esc(file.name) + '"' + (uploading ? ' disabled' : '') + '>移除</button></div>').join('');
     el('startBatchImport').disabled = !queue.length || uploading || resolving || active(current);
-    el('startBatchImport').textContent = uploading ? '正在上传…' : '开始批量导入';
+    el('startBatchImport').textContent = uploading ? '正在上传…' : queue.length === 1 ? '开始导入' : '开始批量导入';
     el('clearBatchQueue').disabled = !queue.length || uploading;
     el('batchNotes').disabled = uploading;
   }
@@ -75,8 +73,8 @@
       else counts.error++;
     }
     const status = ({queued:'等待开始', running:'正在处理', done:counts.conflict ? '等待确认关联版本' : '本批处理结束', failed:'部分文件未完成', interrupted:'任务已中断，可继续'})[current.status] || current.status;
-    el('batchJobHeading').textContent = '批量导入 · ' + status;
-    el('batchJobMessage').textContent = active(current) ? (current.message || '文件已上传，正在逐篇解析。可以离开本页，稍后回来查看。') : current.status === 'done' ? '已处理 ' + names.length + ' 篇。请核对下方每篇结果；待确认和失败的文件尚未入库。' : current.message;
+    el('batchJobHeading').textContent = (names.length === 1 ? '论文导入' : '批量导入') + ' · ' + status;
+    el('batchJobMessage').textContent = active(current) ? (current.message || '文件已上传，正在逐篇解析。可以离开本页，稍后回来查看。') : current.status === 'done' ? (names.length === 1 ? '论文处理完成。' : '已处理 ' + names.length + ' 篇。') + '请核对下方结果；待确认和失败的文件尚未入库。' : current.message;
     el('batchParseProgress').max = Math.max(1, names.length); el('batchParseProgress').value = current.progress || 0;
     el('batchJobSummary').textContent = '新入库 ' + counts.success + ' · 已存在 ' + counts.duplicate + ' · 待确认 ' + counts.conflict + ' · 失败 ' + counts.error + ' · 已取消 ' + counts.cancelled;
     el('resumeBatchJob').hidden = !['failed','interrupted'].includes(current.status);
@@ -120,9 +118,9 @@
         const percent = Math.round(event.loaded / event.total * 100); el('batchUploadProgress').value = percent;
         el('batchUploadStatus').textContent = percent < 100 ? '正在上传 ' + percent + '%，请保持本页打开…' : '文件已发送，正在等待服务器确认…';
       };
-      xhr.onerror = xhr.ontimeout = () => reject(new Error('上传连接中断。先刷新“最近的批量导入记录”确认是否已收到，再决定是否重传。'));
+      xhr.onerror = xhr.ontimeout = () => reject(new Error('上传连接中断。先刷新“最近导入记录”确认是否已收到，再决定是否重传。'));
       xhr.onload = () => {
-        let data; try { data = JSON.parse(xhr.responseText); } catch { reject(new Error('服务器响应异常，请检查最近的批量导入记录。')); return; }
+        let data; try { data = JSON.parse(xhr.responseText); } catch { reject(new Error('服务器响应异常，请检查最近导入记录。')); return; }
         if (xhr.status < 200 || xhr.status >= 300) reject(new Error(typeof data.detail === 'string' ? data.detail : '上传未完成，请稍后重试。'));
         else resolve(data);
       };
@@ -153,7 +151,6 @@
   }
   function init(cbs) {
     callbacks = cbs;
-    el('singleImportTab').onclick = () => setMode(false); el('batchImportTab').onclick = () => setMode(true);
     el('batchDropzone').onclick = () => { if (!uploading) el('batchFileInput').click(); };
     el('batchDropzone').onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); el('batchDropzone').click(); } };
     for (const type of ['dragenter','dragover','dragleave','drop']) el('batchDropzone').addEventListener(type, event => { event.preventDefault(); el('batchDropzone').classList.toggle('is-dragging', type === 'dragenter' || type === 'dragover'); if (type === 'drop') addFiles(Array.from(event.dataTransfer?.files || [])); });
