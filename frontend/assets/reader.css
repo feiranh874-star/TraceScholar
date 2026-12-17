@@ -7,6 +7,7 @@
 .reader-heading h1 { margin: 3px 0; overflow-wrap: anywhere; font-size: 21px; line-height: 1.45; }
 .reader-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .reader-source { flex-shrink: 0; text-decoration: none; font-size: 12px; min-height: 36px; }
+.reader-notes-button { cursor:pointer; background:var(--primary-pale); border:1px solid var(--line); color:var(--primary-strong); }
 .reader-main { width: min(100%, 1640px); margin: auto; padding: 24px clamp(16px, 3vw, 40px) 40px; }
 .reader-layout { --reader-pane-height: clamp(520px, calc(100dvh - 210px), 1100px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 22px; align-items: start; margin-bottom:22px; }
 .reader-document, .reader-text-panel, .reader-ocr, .reader-info { min-width: 0; border: 1px solid var(--line); border-radius: 15px; background: white; box-shadow: var(--shadow-sm); }

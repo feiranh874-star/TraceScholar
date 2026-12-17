@@ -54,3 +54,14 @@ test('closing or changing the reading layout waits for note autosave', () => {
   assert.match(workbench, /await \$\('leftFrame'\)\.contentWindow\.TraceNotes\?\.save\(\)/);
   assert.match(workbench, /location\.assign\(closeUrl\)/);
 });
+
+test('deleting a note removes its record without immediately creating a replacement', () => {
+  const start = source.indexOf("$('deleteNote').onclick");
+  const end = source.indexOf('  (async () => {', start);
+  const handler = source.slice(start, end);
+  assert.match(handler, /store\.delete\(deletedId\)/);
+  assert.match(handler, /if \(records\.length\)[\s\S]*?await openNote\(records\[0\]\.id\)/);
+  assert.match(handler, /setEditorActive\(false\)/);
+  assert.doesNotMatch(handler, /await createNote\(\)/);
+  assert.match(handler, /不会删除论文库中的 PDF/);
+});

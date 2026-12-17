@@ -59,3 +59,12 @@ test('fit width fills the reader frame while whole-page mode fits both dimension
   state.fit=true;fit();assert.equal(cells.originalPdfImage.style.width,'377px');assert.equal(cells.readerZoomLabel.textContent,'整页');
   state.fit=false;state.zoom=150;fit();assert.equal(cells.originalPdfImage.style.width,'1218px');
 });
+
+test('reader page exposes the note action in its top header beside the original PDF',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
+ const header=html.slice(html.indexOf('<header class="reader-header">'),html.indexOf('</header>'));
+ assert.match(header,/id="openResearchNotes"[^>]*>做笔记/);
+ assert.match(header,/id="originalPdfLink"/);
+ assert.ok(header.indexOf('id="openResearchNotes"')<header.indexOf('id="originalPdfLink"'));
+ assert.doesNotMatch(html.slice(html.indexOf('reader-workspace-actions'),html.indexOf('reader-quick-overview')),/id="openResearchNotes"/);
+});

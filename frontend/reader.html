@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>论文阅读 · TraceScholar</title><link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml">
     <link rel="stylesheet" href="/assets/app.css?v=37" />
-    <link rel="stylesheet" href="/assets/reader.css?v=9" />
+    <link rel="stylesheet" href="/assets/reader.css?v=10" />
     <link rel="stylesheet" href="/assets/vision.css?v=2" />
     <script src="/assets/classification.js?v=2" defer></script><script src="/assets/vendor/katex/katex.min.js?v=0.16.22" defer></script>
     <script src="/assets/vision-ui.js?v=6" defer></script>
@@ -17,6 +17,7 @@
     <header class="reader-header">
       <a class="reader-back" id="readerBack" href="/?view=library">← 返回论文库</a>
       <div class="reader-heading"><span class="section-kicker">TRACESCHOLAR · 论文阅读</span><h1 id="readerTitle" tabindex="-1">正在读取论文…</h1><p id="readerSubtitle"></p></div>
+      <button class="secondary-button reader-source reader-notes-button" id="openResearchNotes" type="button">做笔记 ↗</button>
       <a class="secondary-button reader-source" id="originalPdfLink" target="_blank" rel="noopener">打开原版 PDF ↗</a>
     </header>
     <main class="reader-main">
@@ -39,7 +40,7 @@
         <aside class="reader-text-panel" aria-label="分页文字">
           <div class="reader-extra-links"><button id="readerBilingualToggle" type="button">段落与本页翻译 ↓</button></div><label class="reader-field">章节导航<select id="sectionSelect"><option value="">选择章节</option></select></label>
           <div class="reader-text-heading"><h2>本页文字</h2><span id="textOrigin" class="reader-tag"></span></div>
-          <div class="reader-extra-links reader-workspace-actions"><button class="reader-fit-button" id="openResearchNotes" type="button">做笔记 ↗</button><button class="reader-fit-button" id="quickOverviewButton" type="button">AI 快速解读</button><button id="findCode" type="button">源码仓库</button></div><div id="codeResults" hidden></div>
+          <div class="reader-extra-links reader-workspace-actions"><button class="reader-fit-button" id="quickOverviewButton" type="button">AI 快速解读</button><button id="findCode" type="button">源码仓库</button></div><div id="codeResults" hidden></div>
           <section class="reader-quick-overview" id="quickOverview" hidden aria-live="polite"><div class="reader-extra-links"><h2>论文速读</h2><span id="quickOverviewStatus" role="status"></span></div><p class="reader-hint">生成时会调用服务器已配置的文本模型，可能产生模型费用。请用原论文核对摘要内容。</p><div id="quickOverviewResults"></div></section>
           <p class="reader-hint" id="textHint">选中下方连续原文，会自动填入阅读区下方的翻译框；图片内文字需先完成 OCR。</p>
           <article id="pageText" class="reader-page-text" aria-live="polite">正在读取本页文字…</article>

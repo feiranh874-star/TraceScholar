@@ -60,12 +60,25 @@
     try {
       await tx('readwrite', store => store.put(record));
       $('saveState').textContent = '已保存到此浏览器';
-      renderList();
+      await renderList();
     } catch {
       $('saveState').textContent = '保存失败，请检查浏览器存储空间';
     }
   }
   window.TraceNotes = { save };
+  function setEditorActive(active) {
+    $('notesWorkspace').classList.toggle('is-empty', !active);
+    title.disabled = !active;
+    editor.contentEditable = String(active);
+    document.querySelectorAll('.notes-toolbar button, .notes-toolbar select, .notes-toolbar input').forEach(control => { control.disabled = !active; });
+    title.placeholder = active ? '给这篇笔记起个标题' : '笔记已删除，点击“新建笔记”开始记录';
+  }
+  function updateNoteUrl(id) {
+    const url = new URL(location.href);
+    if (id) url.searchParams.set('id', id);
+    else url.searchParams.delete('id');
+    history.replaceState(null, '', url);
+  }
   function scheduleSave() {
     $('saveState').textContent = '正在保存…';
     clearTimeout(saveTimer);
@@ -92,21 +105,22 @@
     const note = await tx('readonly', store => store.get(id));
     if (!note) return;
     currentId = id;
+    setEditorActive(true);
     title.value = note.title;
     editor.innerHTML = cleanHtml(note.html);
     await renderList();
-    const url = new URL(location.href);
-    url.searchParams.set('id', id);
-    history.replaceState(null, '', url);
+    updateNoteUrl(id);
   }
   async function createNote() {
     await save();
     const id = crypto.randomUUID();
     currentId = id;
+    setEditorActive(true);
     title.value = '';
     editor.innerHTML = '';
     await tx('readwrite', store => store.put({ id, title: '未命名笔记', html: '', updatedAt: Date.now() }));
     await renderList();
+    updateNoteUrl(id);
     title.focus();
     scheduleSave();
   }
@@ -288,11 +302,29 @@
   $('newNote').onclick = createNote;
   $('exportPdf').onclick = () => save().then(() => window.print());
   $('deleteNote').onclick = async () => {
-    if (!currentId || !confirm('删除这篇笔记？此操作无法撤销。')) return;
-    await tx('readwrite', store => store.delete(currentId));
-    currentId = '';
-    await renderList();
-    await createNote();
+    if (!currentId || !confirm('删除这篇笔记及其内容？此操作无法撤销。不会删除论文库中的 PDF。')) return;
+    clearTimeout(saveTimer);
+    const deletedId = currentId;
+    await save();
+    try {
+      await tx('readwrite', store => store.delete(deletedId));
+      currentId = '';
+      title.value = '';
+      editor.innerHTML = '';
+      updateNoteUrl('');
+      await renderList();
+      const records = await tx('readonly', store => store.getAll());
+      if (records.length) {
+        records.sort((a, b) => b.updatedAt - a.updatedAt);
+        await openNote(records[0].id);
+        $('saveState').textContent = '已删除该笔记';
+      } else {
+        setEditorActive(false);
+        $('saveState').textContent = '笔记已删除，可点击“新建笔记”继续记录';
+      }
+    } catch {
+      $('saveState').textContent = '删除失败，请稍后重试';
+    }
   };
   (async () => {
     try {
