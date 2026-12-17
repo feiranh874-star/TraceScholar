@@ -59,6 +59,23 @@ def test_delete_requires_auth_and_rejects_cross_site_requests(tmp_path, monkeypa
     assert client.delete(endpoint, auth=TEST_AUTH).status_code == 404
 
 
+def test_backup_restore_requires_demo_auth_and_rejects_cross_site_writes(tmp_path, monkeypatch):
+    monkeypatch.setattr(papers, 'DATA_DIR', tmp_path / 'data')
+    client = TestClient(create_app(production_settings()))
+    assert client.get('/api/library/backup').status_code == 401
+    assert client.post('/api/library/backup/restore/start', json={'total_bytes': 10}).status_code == 401
+    assert client.post('/api/library/backup/restore/start', auth=TEST_AUTH,
+                       headers={'Origin': 'https://untrusted.example'}, json={'total_bytes': 10}).status_code == 403
+
+    download = client.get('/api/library/backup', auth=TEST_AUTH)
+    assert download.status_code == 200
+    assert download.headers['cache-control'] == 'no-store'
+    started = client.post('/api/library/backup/restore/start', auth=TEST_AUTH, json={'total_bytes': 10})
+    assert started.status_code == 201
+    upload_id = started.json()['upload_id']
+    assert client.delete(f'/api/library/backup/restore/{upload_id}', auth=TEST_AUTH).status_code == 204
+
+
 def test_valid_login_serves_ui_and_disables_docs(tmp_path, monkeypatch):
     monkeypatch.setattr(papers, "DATA_DIR", tmp_path / "data")
     client = authenticated_client(production_settings())

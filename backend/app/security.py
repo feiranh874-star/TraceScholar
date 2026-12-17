@@ -23,6 +23,7 @@ class DemoGuardMiddleware:
         self.settings = settings
         self.upload_times: deque[float] = deque()
         self.failed_login_times: deque[float] = deque()
+        self.backup_times: deque[float] = deque()
         self.active_uploads = 0
 
     @staticmethod
@@ -110,6 +111,8 @@ class DemoGuardMiddleware:
                 return
 
         is_upload = (path.rstrip("/") in {"/api/papers", "/api/library/import", "/api/library/batch-upload"}) and scope["method"] == "POST"
+        is_backup_write = path.startswith("/api/library/backup") and scope["method"] in {"POST", "PUT", "DELETE"}
+        tracks_active_upload = is_upload or is_backup_write
         if is_upload:
             now = time.monotonic()
             self._trim(self.upload_times, now)
@@ -123,6 +126,24 @@ class DemoGuardMiddleware:
                 return
             if limit:
                 self.upload_times.append(now)
+        if is_backup_write and self.active_uploads >= self.settings.max_concurrent_uploads:
+            await JSONResponse(
+                {"detail": "当前正在处理其他上传或备份，请稍后重试。"},
+                status_code=429, headers={"Retry-After": "30"},
+            )(scope, receive, send)
+            return
+        if is_backup_write:
+            now = time.monotonic()
+            self._trim(self.backup_times, now)
+            if len(self.backup_times) >= 60:
+                await JSONResponse(
+                    {"detail": "备份操作过于频繁，请一分钟后重试。"},
+                    status_code=429, headers={"Retry-After": "60"},
+                )(scope, receive, send)
+                return
+            self.backup_times.append(now)
+
+        if tracks_active_upload:
             self.active_uploads += 1
 
         received_bytes = 0
@@ -147,7 +168,7 @@ class DemoGuardMiddleware:
                     (b"x-frame-options", b"SAMEORIGIN" if path.endswith("/source.pdf") or path.startswith("/reader/") or path == "/notes" else b"DENY"),
                     (b"referrer-policy", b"same-origin"),
                 ])
-                if self.settings.demo_password:
+                if self.settings.demo_password and not any(key.lower() == b"cache-control" for key, _ in response_headers):
                     response_headers.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": response_headers}
             await send(message)
@@ -159,5 +180,5 @@ class DemoGuardMiddleware:
                 raise
             await JSONResponse({"detail": error.detail}, status_code=error.status_code)(scope, receive, send)
         finally:
-            if is_upload:
+            if tracks_active_upload:
                 self.active_uploads -= 1

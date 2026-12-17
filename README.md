@@ -106,6 +106,7 @@ uvicorn app.main:app --reload --port 8000
 已提供 Dockerfile、Compose、演示账号保护、上传限流和存储配额；用户已在 Render 部署并确认线上问答和比较可用，云端数据持久性与评审期间可用性仍需单独验收。
 生产模式必须设置 APP_ENV=production 和至少 16 字符的 DEMO_PASSWORD；默认关闭接口文档。
 部署步骤与持久磁盘配置见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+免费实例论文库备份与合并恢复见 [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)。
 演示账号共享论文库，不应上传私密资料；本地开发默认保持不要求登录。
 
 ## 开发规则

@@ -179,6 +179,42 @@
       for (const label of d.querySelectorAll('[data-member]')) label.hidden = !matches(callbacks.papers().find(p => p.paper_id === label.dataset.member), event.target.value);
     };
   }
+  async function apiResponse(response) {
+    if (response.ok) return response.status === 204 ? null : response.json();
+    const data = await response.json().catch(() => ({}));
+    throw new Error(typeof data.detail === 'string' ? data.detail : '操作未完成，请检查服务状态后重试。');
+  }
+  async function restoreBackup(file) {
+    const start = el('chooseLibraryBackup');
+    let uploadId = '';
+    start.disabled = true;
+    try {
+      const init = await apiResponse(await fetch('/api/library/backup/restore/start', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({total_bytes:file.size}), cache:'no-store'
+      }));
+      uploadId = init.upload_id;
+      const chunkBytes = Number(init.chunk_bytes) || 64 * 1024 * 1024;
+      for (let offset = 0; offset < file.size; offset += chunkBytes) {
+        const chunk = file.slice(offset, Math.min(file.size, offset + chunkBytes));
+        await apiResponse(await fetch('/api/library/backup/restore/' + encodeURIComponent(uploadId) + '?offset=' + offset, {
+          method:'PUT', headers:{'Content-Type':'application/octet-stream'}, body:chunk, cache:'no-store'
+        }));
+        start.textContent = '上传备份 ' + Math.min(100, Math.round((offset + chunk.size) / file.size * 100)) + '%';
+      }
+      const result = await apiResponse(await fetch('/api/library/backup/restore/' + encodeURIComponent(uploadId) + '/finish', {
+        method:'POST', cache:'no-store'
+      }));
+      uploadId = '';
+      await callbacks.reload();
+      callbacks.toast(`恢复完成：新增 ${result.restored_papers} 篇，跳过重复 ${result.skipped_papers} 篇。${result.notice || ''}`, 'success');
+    } catch (error) {
+      if (uploadId) fetch('/api/library/backup/restore/' + encodeURIComponent(uploadId), {method:'DELETE', cache:'no-store'}).catch(() => {});
+      callbacks.toast(error.message || '备份恢复失败，请重试。', 'error');
+    } finally {
+      start.disabled = false;
+      start.textContent = '从备份恢复';
+    }
+  }
   function render(papers) {
     el('allPapersTab').classList.toggle('is-active', tab === 'all'); el('allPapersTab').setAttribute('aria-selected', tab === 'all');
     el('collectionsTab').classList.toggle('is-active', tab === 'folders'); el('collectionsTab').setAttribute('aria-selected', tab === 'folders');
@@ -190,6 +226,15 @@
   }
   function init(cbs) {
     callbacks = cbs;
+    el('downloadLibraryBackup').onclick = () => { window.location.assign('/api/library/backup'); };
+    el('chooseLibraryBackup').onclick = () => { el('libraryBackupFile').value = ''; el('libraryBackupFile').click(); };
+    el('libraryBackupFile').onchange = event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!/\.zip$/i.test(file.name)) { callbacks.toast('请选择 TraceScholar 下载的 ZIP 备份文件。', 'error'); return; }
+      const accepted = confirm(`将合并恢复“${file.name}”。线上已有的论文不会被覆盖，同 PDF 的重复论文会跳过。请确认这是 TraceScholar 下载的备份。`);
+      if (accepted) restoreBackup(file);
+    };
     el('allPapersTab').onclick = () => { tab = 'all'; folder = null; callbacks.render(); };
     el('collectionsTab').onclick = () => { tab = 'folders'; folder = null; callbacks.render(); };
     document.addEventListener('click', async event => {
