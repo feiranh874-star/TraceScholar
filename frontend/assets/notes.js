@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const dbName = 'tracescholar-notes-v1', storeName = 'notes';
   const params = new URLSearchParams(location.search);
-  let db, currentId = '', saveTimer, paperItems = [];
+  let db, currentId = '', saveTimer, paperItems = [], linkSelection = null;
   const editor = $('noteEditor'), title = $('noteTitle');
   if (params.get('embedded') === '1') document.body.classList.add('embedded-notes');
 
@@ -132,7 +132,28 @@
     anchor.rel = 'noopener noreferrer';
     anchor.textContent = label;
     editor.focus();
-    document.execCommand('insertHTML', false, anchor.outerHTML + ' ');
+    const selection = window.getSelection();
+    if (linkSelection && editor.contains(linkSelection.commonAncestorContainer)) {
+      selection.removeAllRanges();
+      selection.addRange(linkSelection);
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const trailingSpace = document.createTextNode(' ');
+    const insertion = document.createDocumentFragment();
+    insertion.append(anchor, trailingSpace);
+    range.insertNode(insertion);
+    range.setStartAfter(trailingSpace);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    linkSelection = null;
     scheduleSave();
   }
   async function renderPaperChoices() {
@@ -155,8 +176,8 @@
           const max = Number(paper.page_count) || 1;
           const pageValue = Number($('paperPage').value);
           const page = pageValue > 0 ? Math.min(max, Math.trunc(pageValue)) : 0;
-          appendLink(paper, page);
           $('paperPicker').close();
+          appendLink(paper, page);
         };
         choices.append(button);
       }
@@ -165,6 +186,10 @@
     }
   }
   function openPicker() {
+    const selection = window.getSelection();
+    linkSelection = selection && selection.rangeCount && editor.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
     $('paperPage').value = '';
     $('paperSearch').value = '';
     renderPaperChoices();
