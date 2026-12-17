@@ -21,6 +21,8 @@ def atomic(path: Path, data):
     try:
         temp.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
         os.replace(temp, path)
+        from app import remote_store
+        remote_store.sync_file(path)
     finally:
         temp.unlink(missing_ok=True)
 

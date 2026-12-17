@@ -3,6 +3,7 @@
 from pathlib import Path
 from uuid import UUID
 from contextlib import asynccontextmanager
+import asyncio
 import threading
 
 from fastapi import FastAPI
@@ -56,13 +57,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings.validate()
     @asynccontextmanager
     async def lifespan(_app):
+        from app import remote_store
         from app.tracking import start
+        await asyncio.to_thread(remote_store.start)
         stop = threading.Event()
         thread = start(stop)
         try:
             yield
         finally:
             stop.set()
+            await asyncio.to_thread(remote_store.stop)
     application = FastAPI(
         title="TraceScholar API",
         description="可信科研助手 Agent API",

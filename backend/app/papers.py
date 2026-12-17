@@ -99,6 +99,8 @@ def _write_json(path: Path, value: Any) -> None:
         json.dumps(value, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    from app import remote_store
+    remote_store.sync_file(path)
 
 
 def _version_relation(metadata: dict[str, Any]) -> dict[str, Any]:
@@ -412,9 +414,13 @@ def upload_paper(
                 try:
                     _write_json(old_path.with_suffix(".tmp"), old_metadata)
                     os.replace(old_path.with_suffix(".tmp"), old_path)
+                    from app import remote_store
+                    remote_store.sync_file(old_path)
                 except OSError:
                     shutil.rmtree(destination, ignore_errors=True)
                     raise
+            from app import remote_store
+            remote_store.sync_path(destination)
             if classify_enabled:
                 classification.safely_apply(metadata, pages)
             result = _public_paper(metadata)
@@ -463,6 +469,8 @@ def delete_paper(paper_id: uuid.UUID):
             raise HTTPException(409, '该论文有后台解析或翻译任务，请等待处理结束后再删除。')
         directory = _papers_dir() / str(paper_id)
         try:
+            from app import remote_store
+            remote_store.delete_path(directory)
             shutil.rmtree(directory)
         except OSError as error:
             raise HTTPException(503, "删除未完成，请刷新论文库后重试。") from error
