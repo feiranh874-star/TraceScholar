@@ -28,7 +28,6 @@ from app.organizer import router as organizer_router
 from app.vision import router as vision_router
 from app.classification import router as classification_router
 from app.workflow_features import router as workflow_router
-from app.backups import router as backup_router
 
 
 def health() -> dict[str, str]:
@@ -85,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(discovery_router)
     application.include_router(workflow_router)
     application.include_router(classification_router)
-    for router in (analysis_router, operations_router, jobs_router, tools_router, extensions_router, tracking_router, organizer_router, vision_router, backup_router):
+    for router in (analysis_router, operations_router, jobs_router, tools_router, extensions_router, tracking_router, organizer_router, vision_router):
         application.include_router(router)
     if ASSETS_DIR.exists():
         application.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="frontend-assets")

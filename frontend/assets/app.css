@@ -1130,9 +1130,6 @@ select:focus-visible,
   padding: 0 0 18px;
   border-bottom: 1px solid var(--line);
 }
-.library-archive-actions { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
-.library-archive-actions .secondary-button { min-height:38px; padding:8px 12px; white-space:nowrap; }
-.library-backup-note { margin:10px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
 
 .library-panel > .table-wrap { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; }
 .library-panel tbody tr:last-child td { border-bottom: 0; }
@@ -1146,8 +1143,6 @@ select:focus-visible,
 @media (max-width: 640px) {
   .library-panel { padding: 14px; }
   .library-pagination { gap: 12px; }
-  .library-controls { align-items:stretch; flex-direction:column; }
-  .library-archive-actions { justify-content:flex-end; flex-wrap:wrap; }
 }
 
 .inline-search {
