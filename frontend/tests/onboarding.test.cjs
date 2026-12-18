@@ -13,6 +13,8 @@ test('optional guided tour is available on the app and each main feature page', 
     assert.match(html, /onboarding\.css\?v=/, page + ' includes the guide styling');
   }
   assert.match(guide, /guide-launch/);
+  assert.match(guide, /window\.self !== window\.top/);
+  assert.match(guide, /document\.querySelector\('\.guide-launch'\)/);
   assert.match(guide, /guide-target-highlight/);
   assert.match(guide, /完成指引/);
   assert.doesNotMatch(guide, /跳过指引/);

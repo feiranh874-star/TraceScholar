@@ -59,7 +59,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_app):
         from app import remote_store
         from app.tracking import start
-        await asyncio.to_thread(remote_store.start)
+        # Do not hold Render's ASGI startup open while B2 lists, checks, or
+        # downloads the paper cache. The API can answer health checks while
+        # the cache hydrates in the background.
+        remote_store.start_background()
         stop = threading.Event()
         thread = start(stop)
         try:

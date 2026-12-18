@@ -16,6 +16,7 @@ _CLIENT: Any = None
 _READY = False
 _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
+_BOOTSTRAP_THREAD: threading.Thread | None = None
 _PREFIX = ""
 _KNOWN_LOCAL: dict[str, tuple[int, int, int]] = {}
 _KNOWN_REMOTE: set[str] = set()
@@ -313,10 +314,47 @@ def start() -> None:
     _THREAD.start()
 
 
+def _start_background() -> None:
+    """Run the initial B2 hydration without blocking web-server startup."""
+    global _LAST_ERROR, _BOOTSTRAP_THREAD
+    try:
+        start()
+    except Exception as error:  # Keep the app available if storage is temporarily unavailable.
+        _LAST_ERROR = str(error)
+        print(f"TraceScholar B2 bootstrap failed: {error}", flush=True)
+    finally:
+        _BOOTSTRAP_THREAD = None
+
+
+def start_background() -> None:
+    """Start B2 hydration in a daemon thread and return immediately.
+
+    Render's health check must be able to reach the API while a cold start is
+    downloading the paper cache. The bootstrap still uploads local files and
+    restores remote files, but it no longer holds the ASGI lifespan open.
+    """
+    global _BOOTSTRAP_THREAD
+    if not enabled():
+        return
+    if _READY or (_BOOTSTRAP_THREAD and _BOOTSTRAP_THREAD.is_alive()):
+        return
+    _STOP.clear()
+    _BOOTSTRAP_THREAD = threading.Thread(
+        target=_start_background,
+        name="tracescholar-b2-bootstrap",
+        daemon=True,
+    )
+    _BOOTSTRAP_THREAD.start()
+
+
 def stop() -> None:
-    if not enabled() or not _READY:
+    if not enabled():
         return
     _STOP.set()
+    if _BOOTSTRAP_THREAD and _BOOTSTRAP_THREAD.is_alive():
+        _BOOTSTRAP_THREAD.join(timeout=10)
+    if not _READY:
+        return
     if _THREAD:
         _THREAD.join(timeout=10)
     _sync_changes()

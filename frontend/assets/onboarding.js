@@ -2,7 +2,11 @@
   'use strict';
 
   const path = location.pathname.replace(/\/$/, '') || '/';
+  // Notes and reader pages are embedded in the split workbench. Keep their
+  // walkthrough launchers out of iframes so the workbench shows one launcher.
+  if (window.self !== window.top) return;
   if (document.body.classList.contains('embedded-notes') || document.querySelector('.embedded-notes')) return;
+  if (document.querySelector('.guide-launch')) return;
 
   const pageTours = {
     '/': {
