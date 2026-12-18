@@ -45,13 +45,19 @@ test('reader notes action switches to note-paper mode and the split view has an 
   assert.match(page, /id="wbClose"/);
   assert.match(workbench, /isInternalPath\(params\.get\('return'/);
   assert.doesNotMatch(page, /href="\/workbench/);
+  assert.match(page, /论文 \+ 笔记/);
+  assert.match(workbench, /side==='right'&&\$\('layoutMode'\)\.value==='note-paper'/);
+  assert.match(workbench, /fill\(\$\('leftPaper'\),requestedPaper/);
+  assert.match(workbench, /saved\.layoutVersion===2\?saved\.left:requestedMode==='note-paper'\?saved\.right:saved\.left/);
+  assert.match(workbench, /layoutVersion:2/);
 });
 
 test('closing or changing the reading layout waits for note autosave', () => {
   const workbench = fs.readFileSync(path.join(__dirname, '../assets/workbench.js'), 'utf8');
   const notes = fs.readFileSync(path.join(__dirname, '../assets/notes.js'), 'utf8');
   assert.match(notes, /window\.TraceNotes = \{ save \}/);
-  assert.match(workbench, /await \$\('leftFrame'\)\.contentWindow\.TraceNotes\?\.save\(\)/);
+  assert.match(workbench, /async function saveEmbeddedNotes\(\)\{for\(const side of \['left','right'\]\)/);
+  assert.match(workbench, /await saveEmbeddedNotes\(\)/);
   assert.match(workbench, /location\.assign\(closeUrl\)/);
 });
 

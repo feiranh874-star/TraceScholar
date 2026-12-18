@@ -46,9 +46,9 @@
     '/workbench': {
       title: '并排阅读指引',
       steps: [
-        { target: '#layoutMode', title: '选择并排方式', text: '可选择“笔记 + 论文”或“两篇论文”。' },
-        { target: '#leftPaper', title: '选择左侧内容', text: '左边可以选论文；使用笔记布局时，左边会变成研究笔记。' },
-        { target: '#rightPaper', title: '选择右侧论文', text: '右边选择用于阅读或对照的论文。两个窗格可以分别翻页。' },
+        { target: '#layoutMode', title: '选择并排方式', text: '可选择“论文 + 笔记”或“两篇论文”。' },
+        { target: '#leftPaper', title: '选择左侧论文', text: '左侧显示论文原文。选择论文后，可以独立翻页和阅读。' },
+        { target: '#rightPaper', title: '右侧笔记或论文', text: '笔记布局时右侧用于记录想法；论文对照布局时，右侧选择另一篇论文。' },
         { target: '#splitRatio', title: '调整分栏', text: '拖动滑块改变左右窗格的宽度；选择和分栏比例会保存在当前浏览器。' }
       ]
     },
