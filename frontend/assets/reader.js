@@ -181,6 +181,21 @@
   async function initialize() {
     const labels={overview:'工作台',library:'论文库',research:'证据检索',tools:'研究工具',import:'导入页面'};
     const from=Object.hasOwn(labels,params.get('from'))?params.get('from'):'library';
+    const embedded=params.get('embedded')==='1';
+    document.body.classList.toggle('reader-embedded',embedded);
+    const headerToggle=el('toggleReaderHeader');
+    if(embedded){
+      document.body.classList.add('reader-header-collapsed');
+      headerToggle.setAttribute('aria-expanded','false');
+      headerToggle.querySelector('[data-header-toggle-label]').textContent='展开信息';
+      headerToggle.querySelector('.reader-header-toggle-icon').textContent='⌄';
+      headerToggle.addEventListener('click',()=>{
+        const collapsed=document.body.classList.toggle('reader-header-collapsed');
+        headerToggle.setAttribute('aria-expanded',String(!collapsed));
+        headerToggle.querySelector('[data-header-toggle-label]').textContent=collapsed?'展开信息':'收起信息';
+        headerToggle.querySelector('.reader-header-toggle-icon').textContent=collapsed?'⌄':'⌃';
+      });
+    }
     el('readerBack').href='/?view='+from;el('readerBack').textContent='← 返回'+labels[from];
     el('originalPdfLink').href='/api/papers/'+paperId+'/source.pdf';
     el('originalPdfImage').addEventListener('load',()=>{el('originalPdfImage').hidden=false;el('imageStatus').hidden=true;fitImage();});

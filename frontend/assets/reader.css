@@ -16,6 +16,10 @@
 .reader-header-chip { display:inline-flex; align-items:center; min-height:22px; padding:2px 8px; border:1px solid var(--line); border-radius:999px; background:var(--surface-soft); color:var(--ink-soft); font-size:11px; line-height:1.35; }
 .reader-header-classification { max-width:min(620px,100%); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--primary-strong); background:var(--primary-pale); border-color:var(--line-strong); }
 .reader-header-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.reader-header-toggle { display:none; align-items:center; justify-content:center; gap:5px; min-height:30px; padding:5px 9px; border:1px solid var(--line); border-radius:7px; background:var(--surface-soft); color:var(--primary-strong); font-family:inherit; font-size:11px; font-weight:600; line-height:1.2; cursor:pointer; white-space:nowrap; }
+.reader-header-toggle:hover { border-color:var(--primary); background:var(--primary-pale); }
+.reader-header-toggle:focus-visible { outline:3px solid #64866e; outline-offset:2px; }
+.reader-header-toggle-icon { font-size:13px; line-height:1; }
 .reader-source { flex-shrink: 0; text-decoration: none; font-size: 12px; min-height: 34px; padding:0 11px; }
 .reader-notes-button { cursor:pointer; background:var(--primary-pale); border:1px solid var(--line); color:var(--primary-strong); }
 .reader-main { width: min(100%, 1640px); margin: auto; padding: 14px clamp(16px, 3vw, 40px) 40px; }
@@ -130,3 +134,29 @@
 @media(max-width:600px) { .reader-info.reader-translation { padding:18px; } .reader-translation-actions .reader-field { flex:1 1 100%; } }
 
 .reader-page-sheet{position:relative}#citationLayer{position:absolute;inset:0;pointer-events:none;z-index:4}#citationLayer .pdf-citation{position:absolute;transform:translate(-1px,-1px);pointer-events:auto;min-width:11px;height:13px;padding:0 1px;border:0;border-radius:2px;background:#e2eee0cc;color:#426551;font:600 8px/12px Arial,sans-serif;cursor:pointer;text-decoration:none}#citationLayer .pdf-citation:hover,#citationLayer .pdf-citation:focus-visible{z-index:2;outline:2px solid #527960;background:#fff}#codeResults{padding:10px;border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#f7f8f3}#codeResults article{padding:8px 0;border-bottom:1px solid var(--line)}#codeResults a{color:var(--primary-strong)}
+
+/* The reader is embedded in the note workbench. Keep its paper identity visible
+   without letting the metadata header take over the split view. */
+.reader-embedded .reader-header { gap:8px; padding:7px 10px; min-height:44px; }
+.reader-embedded .reader-back-button,
+.reader-embedded .reader-notes-button,
+.reader-embedded #originalPdfLink { display:none; }
+.reader-embedded .reader-header-toggle { display:inline-flex; }
+.reader-embedded .reader-heading { min-width:0; }
+.reader-embedded .reader-heading-line { align-items:center; gap:4px 8px; }
+.reader-embedded .reader-heading h1 { font-size:14px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.reader-embedded .reader-heading p { font-size:10px; }
+.reader-embedded .reader-header-meta { gap:4px; }
+.reader-embedded .reader-header-chip { min-height:18px; padding:1px 6px; font-size:10px; }
+.reader-embedded .reader-header-classification { max-width:280px; }
+.reader-embedded.reader-header-collapsed .reader-heading p,
+.reader-embedded.reader-header-collapsed .reader-header-meta { display:none; }
+.reader-embedded.reader-header-collapsed .reader-header { min-height:38px; padding-block:5px; }
+.reader-embedded .reader-main { padding-top:10px; }
+.reader-embedded .reader-layout { --reader-pane-height:calc(100dvh - 62px); margin-bottom:12px; }
+@media(max-width:600px) {
+  .reader-embedded .reader-header { padding-inline:8px; }
+  .reader-embedded .reader-heading h1 { font-size:13px; }
+  .reader-embedded .reader-heading p { white-space:normal; }
+  .reader-embedded .reader-layout { --reader-pane-height:calc(100dvh - 58px); }
+}

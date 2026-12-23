@@ -77,3 +77,14 @@ test('reader header keeps compact paper status and removes the redundant metadat
  assert.doesNotMatch(header,/section-kicker/);
  assert.doesNotMatch(html,/论文信息与版本提示|id="readerMetadata"/);
 });
+
+test('embedded reader exposes a collapsible compact paper header',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../assets/reader.css'),'utf8');
+ const js=fs.readFileSync(path.join(__dirname,'../assets/reader.js'),'utf8');
+ assert.match(html,/id="toggleReaderHeader"/);
+ assert.match(html,/aria-controls="readerHeading"/);
+ assert.match(js,/params\.get\('embedded'\)==='1'/);
+ assert.match(js,/reader-header-collapsed/);
+ assert.match(css,/\.reader-embedded\.reader-header-collapsed \.reader-heading p/);
+});
