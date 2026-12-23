@@ -14,6 +14,7 @@ from app import papers
 _LOCK = threading.RLock()
 _CLIENT: Any = None
 _READY = False
+_READY_EVENT = threading.Event()
 _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
 _BOOTSTRAP_THREAD: threading.Thread | None = None
@@ -26,6 +27,14 @@ _SYNC_INTERVAL_SECONDS = 5
 
 def enabled() -> bool:
     return os.getenv("B2_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def wait_until_ready(timeout: float = 15.0) -> bool:
+    """Wait for the initial remote cache restore before reading the library."""
+    if not enabled() or _READY:
+        return True
+    _READY_EVENT.wait(max(0.0, timeout))
+    return _READY
 
 
 def _configuration() -> tuple[str, str, str, str, str, str]:
@@ -277,6 +286,7 @@ def _bootstrap() -> None:
                 _upload(path, relative)
         _READY = True
         _LAST_ERROR = None
+        _READY_EVENT.set()
 
 
 def _sync_changes() -> None:
@@ -304,9 +314,11 @@ def _sync_loop() -> None:
 
 
 def start() -> None:
-    global _THREAD, _PREFIX
+    global _THREAD, _PREFIX, _READY
     if not enabled():
         return
+    _READY = False
+    _READY_EVENT.clear()
     _PREFIX = _configuration()[5]
     _bootstrap()
     _STOP.clear()
@@ -323,6 +335,7 @@ def _start_background() -> None:
         _LAST_ERROR = str(error)
         print(f"TraceScholar B2 bootstrap failed: {error}", flush=True)
     finally:
+        _READY_EVENT.set()
         _BOOTSTRAP_THREAD = None
 
 

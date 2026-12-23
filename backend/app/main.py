@@ -31,10 +31,15 @@ from app.classification import router as classification_router
 from app.workflow_features import router as workflow_router
 
 
-def health() -> dict[str, str]:
+def health() -> dict[str, object]:
     """Return a lightweight process health response."""
+    from app import remote_store
 
-    return {"status": "ok", "service": "tracescholar-api"}
+    return {
+        "status": "ok",
+        "service": "tracescholar-api",
+        "storage": remote_store.health(),
+    }
 
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"

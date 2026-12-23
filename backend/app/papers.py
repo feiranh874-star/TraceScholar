@@ -442,6 +442,15 @@ def list_papers(
     offset: int = Query(default=0, ge=0),
     q: str = Query(default="", max_length=500),
 ) -> dict[str, Any]:
+    from app import remote_store
+    if remote_store.enabled() and not remote_store.wait_until_ready(timeout=15):
+        if remote_store.health().get("last_error"):
+            raise HTTPException(status_code=503, detail="远程论文资料恢复失败，请检查存储配置后重试。")
+        raise HTTPException(
+            status_code=503,
+            detail="论文资料正在恢复，请稍后重试。",
+            headers={"Retry-After": "5"},
+        )
     papers = [_public_paper(metadata) for metadata in _all_metadata()]
     if isinstance(q, str) and q.strip():
         term = q.strip().casefold()

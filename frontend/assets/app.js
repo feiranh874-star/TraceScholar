@@ -23,6 +23,7 @@
     deletingPaperId: null,
     libraryPage: 1,
     libraryContext: "",
+    storageRetryTimer: null,
   };
 
   const byId = (id) => document.getElementById(id);
@@ -166,6 +167,7 @@
     if (/Could not store/i.test(value)) return "文件保存失败，请联系管理员检查服务存储。";
     if (/模型服务尚未配置|LLM_API_KEY/i.test(value)) return "模型服务尚未配置，请联系管理员设置接口信息。";
     if (/模型服务|模型返回|模型响应|连接模型/i.test(value)) return value;
+    if (/论文资料正在恢复|远程论文资料恢复失败/i.test(value)) return value;
     if ((status === 502 || status === 504) && /^(arXiv |论文搜索接口)/.test(value)) return value;
     if (status === 413) return "文件超过系统允许的处理范围。";
     if (status >= 500) return "服务处理失败，请稍后重试。";
@@ -187,7 +189,10 @@
     } catch (_error) {
       detail = "";
     }
-    return new Error(localizeApiError(detail, response.status));
+    const error = new Error(localizeApiError(detail, response.status));
+    error.status = response.status;
+    error.storageNotReady = response.status === 503 && /论文资料正在恢复/.test(String(detail));
+    return error;
   }
 
   function setApiState(kind, title, detail) {
@@ -837,6 +842,10 @@
   }
 
   async function loadPapers({ quiet = false } = {}) {
+    if (state.storageRetryTimer) {
+      window.clearTimeout(state.storageRetryTimer);
+      state.storageRetryTimer = null;
+    }
     if (!quiet) setLibraryLoading();
     elements.refreshPapers.disabled = true;
     elements.refreshPapers.classList.add("is-spinning");
@@ -851,6 +860,18 @@
       renderAll();
       return state.papers;
     } catch (error) {
+      if (error.storageNotReady) {
+        state.papers = [];
+        state.total = 0;
+        setLibraryLoading();
+        elements.libraryTable.innerHTML = '<tr class="loading-row"><td colspan="6"><span></span>正在恢复论文资料，页面会自动重试…</td></tr>';
+        elements.recentPapers.innerHTML = '<div class="inline-empty is-loading"><span>正在从远程存储恢复论文资料…</span></div>';
+        state.storageRetryTimer = window.setTimeout(() => {
+          state.storageRetryTimer = null;
+          loadPapers({ quiet: true });
+        }, 5000);
+        return [];
+      }
       state.papers = [];
       state.total = 0;
       renderAll();
