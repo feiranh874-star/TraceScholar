@@ -3,7 +3,6 @@
 from pathlib import Path
 from uuid import UUID
 from contextlib import asynccontextmanager
-import asyncio
 import threading
 
 from fastapi import FastAPI
@@ -31,15 +30,10 @@ from app.classification import router as classification_router
 from app.workflow_features import router as workflow_router
 
 
-def health() -> dict[str, object]:
+def health() -> dict[str, str]:
     """Return a lightweight process health response."""
-    from app import remote_store
 
-    return {
-        "status": "ok",
-        "service": "tracescholar-api",
-        "storage": remote_store.health(),
-    }
+    return {"status": "ok", "service": "tracescholar-api"}
 
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
@@ -62,19 +56,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings.validate()
     @asynccontextmanager
     async def lifespan(_app):
-        from app import remote_store
         from app.tracking import start
-        # Do not hold Render's ASGI startup open while B2 lists, checks, or
-        # downloads the paper cache. The API can answer health checks while
-        # the cache hydrates in the background.
-        remote_store.start_background()
         stop = threading.Event()
         thread = start(stop)
         try:
             yield
         finally:
             stop.set()
-            await asyncio.to_thread(remote_store.stop)
     application = FastAPI(
         title="TraceScholar API",
         description="可信科研助手 Agent API",

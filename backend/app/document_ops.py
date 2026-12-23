@@ -19,10 +19,6 @@ router=APIRouter(prefix='/api',tags=['document-operations'])
 MAX_BATCH_UPLOAD_BYTES=100*1024*1024
 MAX_BATCH_FILES=100
 
-def _delete_persisted_file(path):
-    from app import remote_store
-    remote_store.delete_file(path)
-
 class MetadataEdit(BaseModel):
     title:str=Field(min_length=1,max_length=500)
     authors:list[str]=Field(default_factory=list,max_length=100)
@@ -278,7 +274,7 @@ def _batch_runner(record):
             else: result=response;status=201
             results=[f for f in results if f['index']!=i]
             results.append({'index':i,'filename':entry,'status':status,'result':result})
-            if status<300:_delete_persisted_file(path)
+            if status<300:path.unlink(missing_ok=True)
         except HTTPException as e:
             status=e.status_code
             results=[f for f in results if f['index']!=i]+[{'index':i,'filename':entry,'status':status,'error':e.detail}]
@@ -307,8 +303,6 @@ def batch_upload(files:list[UploadFile]=File(...),notes:str=Form(default='',max_
                     if total_bytes>MAX_BATCH_UPLOAD_BYTES:raise HTTPException(413,'每批 PDF 总大小不能超过 100 MiB，请分批上传。')
                     if size>papers.MAX_UPLOAD_BYTES or papers._storage_usage_bytes()+len(chunk)>papers.MAX_STORAGE_BYTES:raise HTTPException(413,'文件或存储配额超限。')
                     out.write(chunk)
-            from app import remote_store
-            remote_store.sync_file(path)
             names.append(papers._safe_filename(file.filename))
         # Preallocate id so the persisted task can locate staged files.
         original_id=identifier
@@ -316,8 +310,8 @@ def batch_upload(files:list[UploadFile]=File(...),notes:str=Form(default='',max_
         jobs.save(record)
         return jobs.launch('batch',[],{},_batch_runner,identifier=original_id)
     except Exception:
-        _delete_persisted_file(jobs.directory()/(identifier+'.json'))
-        for path in paths:_delete_persisted_file(path)
+        (jobs.directory()/(identifier+'.json')).unlink(missing_ok=True)
+        for path in paths:path.unlink(missing_ok=True)
         raise
     finally:
         for file in files:file.file.close()
@@ -361,7 +355,7 @@ def resolve_batch(identifier:uuid.UUID,index:int,body:BatchDecision):
                 result=papers.upload_paper(UploadFile(file=stream,filename=entry['filename']),'keep_both','','',record['payload'].get('notes',''),record['payload'].get('collection_id',''),record['payload'].get('auto_classify'))
             if hasattr(result,'body'):entry.update(status=result.status_code,result=json.loads(result.body))
             else:entry.update(status=201,result=result)
-        _delete_persisted_file(path)
+        path.unlink(missing_ok=True)
         record['result']={'files':record['file_results']};jobs.save(record)
         return entry
 
@@ -370,5 +364,5 @@ def discard_job(identifier:uuid.UUID):
     with jobs._LOCK:
         record=jobs.load(identifier)
         if str(identifier) in jobs._ACTIVE:raise HTTPException(409,'任务正在运行，请等待结束。')
-        for path in jobs.directory().glob(str(identifier)+'-*.pdf'):_delete_persisted_file(path)
-        _delete_persisted_file(jobs.directory()/(str(identifier)+'.json'))
+        for path in jobs.directory().glob(str(identifier)+'-*.pdf'):path.unlink(missing_ok=True)
+        (jobs.directory()/(str(identifier)+'.json')).unlink(missing_ok=True)

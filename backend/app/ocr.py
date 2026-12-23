@@ -27,8 +27,6 @@ def _atomic(path, value):
     temporary = path.with_suffix('.tmp')
     papers._write_json(temporary, value)
     os.replace(temporary, path)
-    from app import remote_store
-    remote_store.sync_file(path)
 
 
 def engine_command() -> list[str]:

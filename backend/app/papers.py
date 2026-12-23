@@ -99,8 +99,6 @@ def _write_json(path: Path, value: Any) -> None:
         json.dumps(value, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    from app import remote_store
-    remote_store.sync_file(path)
 
 
 def _version_relation(metadata: dict[str, Any]) -> dict[str, Any]:
@@ -414,13 +412,9 @@ def upload_paper(
                 try:
                     _write_json(old_path.with_suffix(".tmp"), old_metadata)
                     os.replace(old_path.with_suffix(".tmp"), old_path)
-                    from app import remote_store
-                    remote_store.sync_file(old_path)
                 except OSError:
                     shutil.rmtree(destination, ignore_errors=True)
                     raise
-            from app import remote_store
-            remote_store.sync_path(destination)
             if classify_enabled:
                 classification.safely_apply(metadata, pages)
             result = _public_paper(metadata)
@@ -442,15 +436,6 @@ def list_papers(
     offset: int = Query(default=0, ge=0),
     q: str = Query(default="", max_length=500),
 ) -> dict[str, Any]:
-    from app import remote_store
-    if remote_store.enabled() and not remote_store.wait_until_ready(timeout=15):
-        if remote_store.health().get("last_error"):
-            raise HTTPException(status_code=503, detail="远程论文资料恢复失败，请检查存储配置后重试。")
-        raise HTTPException(
-            status_code=503,
-            detail="论文资料正在恢复，请稍后重试。",
-            headers={"Retry-After": "5"},
-        )
     papers = [_public_paper(metadata) for metadata in _all_metadata()]
     if isinstance(q, str) and q.strip():
         term = q.strip().casefold()
@@ -478,8 +463,6 @@ def delete_paper(paper_id: uuid.UUID):
             raise HTTPException(409, '该论文有后台解析或翻译任务，请等待处理结束后再删除。')
         directory = _papers_dir() / str(paper_id)
         try:
-            from app import remote_store
-            remote_store.delete_path(directory)
             shutil.rmtree(directory)
         except OSError as error:
             raise HTTPException(503, "删除未完成，请刷新论文库后重试。") from error
