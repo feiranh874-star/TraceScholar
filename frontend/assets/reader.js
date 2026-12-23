@@ -27,19 +27,29 @@
     const names = (paper.authors?.length ? paper.authors : String(paper.author || '').split(/[,;，；\n]+/)).filter(Boolean);
     return names.slice(0,5).join(', ') + (names.length > 5 ? ', etc' : '');
   }
+  function renderHeaderMeta(paper) {
+    const container = el('readerHeaderMeta');
+    container.replaceChildren();
+    const pendingOcr = paper.needs_ocr_pages?.length || 0;
+    const ocr = document.createElement('span');
+    ocr.className = 'reader-header-chip';
+    ocr.textContent = '待 OCR ' + pendingOcr + ' 页';
+    container.append(ocr);
+    if (paper.classification) {
+      const classification = document.createElement('span');
+      classification.className = 'reader-header-chip reader-header-classification';
+      classification.title = window.TraceClassification.message(paper.classification);
+      classification.textContent = '自动分类：' + window.TraceClassification.message(paper.classification);
+      container.append(classification);
+    }
+  }
   async function refreshPaper() {
     const paper = await request('/api/papers/' + paperId); state.paper = paper;
     el('readerTitle').textContent = paper.title || paper.filename;
     document.title = (paper.title || paper.filename) + ' · TraceScholar';
     el('readerSubtitle').textContent = [paper.version_label, paper.page_count + ' 页', authors(paper)].filter(Boolean).join(' · ');
-    el('refreshAuthors').hidden=Boolean(authors(paper));
+    renderHeaderMeta(paper);
     el('pageNumber').max = paper.page_count; el('pageTotal').textContent = '/ ' + paper.page_count;
-    const fields = [['原始文件',paper.filename],['作者',authors(paper)||'未识别'],['版本',paper.version_label||'未知'],['文本块',String(paper.chunk_count||0)],['待 OCR',(paper.needs_ocr_pages?.length||0)+' 页'],['arXiv',paper.arxiv_id||'未识别']];
-    if (paper.classification) fields.push(['自动分类', window.TraceClassification.message(paper.classification)]);
-    if (paper.classification?.keywords?.length) fields.push(['论文关键词', paper.classification.keywords.join('；')]);
-    el('readerMetadata').replaceChildren();
-    for (const [label,value] of fields) { const item=document.createElement('div'), name=document.createElement('span'), content=document.createElement('strong'); name.textContent=label; content.textContent=value; item.append(name,content); el('readerMetadata').append(item); }
-    el('readerWarnings').textContent = paper.needs_ocr_pages?.length ? '扫描页需完成 OCR 才能读取正文。版本关联可通过文件名中的论文标识判断；没有标识且正文尚未识别时，关联可能漏检。' : '可检索文字已建立索引。OCR 文字可能有误，请以原版为准。';
     const structure = await request('/api/papers/' + paperId + '/structure'), select = el('sectionSelect'), previous=select.value;
     select.replaceChildren(new Option('选择章节',''));
     for (const section of structure.sections||[]) {
@@ -184,12 +194,6 @@
     el('pageNumber').addEventListener('keydown',event=>{if(event.key==='Enter')loadPage(event.target.value);});
     el('sectionSelect').addEventListener('change',event=>{if(event.target.value)loadPage(event.target.value);});
     el('ocrButton').addEventListener('click',startOcr);el('translateButton').addEventListener('click',translateParagraph);
-    el('refreshAuthors').addEventListener('click',async()=>{
-      el('refreshAuthors').disabled=true;el('authorRefreshStatus').textContent='正在检查首页作者行…';
-      try { const result=await request('/api/papers/'+paperId+'/refresh-authors',{method:'POST'});await refreshPaper();el('authorRefreshStatus').textContent=result.notice; }
-      catch(error){el('authorRefreshStatus').textContent=error.message;}
-      finally{el('refreshAuthors').disabled=false;}
-    });
     el('pageText').addEventListener('mouseup',()=>{const selection=getSelection();if(selection?.toString().trim()&&el('pageText').contains(selection.anchorNode)&&el('pageText').contains(selection.focusNode)){state.translationVersion++;state.translationMode='paragraph';el('translationSource').value=selection.toString().trim();el('translationResult').textContent='原文已选中，点击“翻译段落”。';}});
     el('translationSource').addEventListener('input',()=>{state.translationVersion++;state.translationMode='paragraph';el('translationResult').textContent='原文已修改，点击“翻译段落”。';});
     el('translationTarget').addEventListener('change',()=>{state.translationMode='page';el('translationSource').value=state.text;refreshSavedTranslation();});
