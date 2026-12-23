@@ -72,6 +72,7 @@ test('reader page exposes the note action in its top header beside the original 
 test('reader header keeps compact paper status and removes the redundant metadata dropdown',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
  const header=html.slice(html.indexOf('<header class="reader-header">'),html.indexOf('</header>'));
+ assert.match(header,/class="reader-heading-line"/);
  assert.match(header,/id="readerHeaderMeta"/);
  assert.doesNotMatch(header,/section-kicker/);
  assert.doesNotMatch(html,/论文信息与版本提示|id="readerMetadata"/);
