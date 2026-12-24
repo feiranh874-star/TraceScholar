@@ -1,8 +1,199 @@
-(()=>{'use strict';const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let arxiv=[];
-async function api(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||'请求未完成');return d;}
-async function loadCollections(){const r=await fetch('/api/library/collections');if(r.ok){const d=await r.json();for(const c of d.items||[]){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;$('collection').append(o);}}}
-function render(data){arxiv=data.arxiv_items||[];let html='<p class="discover-notice">'+esc(data.notice)+'<br>本次搜索词：'+esc(data.search_terms)+'</p><h2 class="discover-section-title">arXiv 预印本 · '+arxiv.length+' 篇</h2>';if(!arxiv.length)html+='<p class="discover-card">暂时没有找到匹配的 arXiv 论文。可以缩短主题或改用英文技术关键词。</p>';for(let i=0;i<arxiv.length;i++){const p=arxiv[i];html+='<article class="discover-card"><h3>'+esc(p.title)+'</h3><p class="discover-meta">'+esc((p.authors||[]).slice(0,5).join('、'))+((p.authors||[]).length>5?' 等':'')+' · '+esc(p.published||'年份待核对')+' · arXiv:'+esc(p.arxiv_id)+'</p><p>'+esc(p.summary||'')+'</p>'+(p.journal_ref?'<p class="discover-meta">出版信息线索：'+esc(p.journal_ref)+'</p>':'')+'<div class="discover-actions"><a href="'+esc(p.url)+'" target="_blank" rel="noopener">查看 arXiv 摘要 ↗</a><button class="primary-button" data-import="'+i+'">下载并导入</button></div><p class="import-status" data-status="'+i+'"></p></article>';}
-html+='<h2 class="discover-section-title">其他出版信息线索 · '+(data.other_items||[]).length+' 篇</h2><p class="discover-notice">这些是书目搜索结果，不会下载全文。按 DOI 或出版平台入口查找，访问全文可能需要机构权限。</p>';for(const p of data.other_items||[]){const link=/^https:\/\//i.test(p.url||'')?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">打开出版信息 ↗</a>':'';html+='<article class="discover-card"><h3>'+esc(p.title)+'</h3><p class="discover-meta">'+esc((p.authors||[]).join('、'))+' · '+esc(p.year||'年份待核对')+'</p><p>'+esc(p.venue||'出版物信息缺失')+(p.publisher?' · '+esc(p.publisher):'')+(p.doi?' · DOI '+esc(p.doi):'')+'</p>'+link+'</article>';}$('results').innerHTML=html;document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>importPaper(Number(b.dataset.import),b));}
-async function importPaper(i,button){const p=arxiv[i],status=document.querySelector('[data-status="'+i+'"]'),payload={arxiv_id:p.arxiv_id,collection_id:$('collection').value,conflict_action:button.dataset.keep?'keep_both':'ask'};button.disabled=true;status.textContent='正在下载并解析论文，请稍候…';try{const r=await fetch('/api/library/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),d=await r.json().catch(()=>({}));if(r.status===409&&d.conflict){button.dataset.keep='1';button.textContent='保留两个版本';status.textContent='库中已有相似论文。再次点击可保留两个版本，或停止导入。';button.disabled=false;return;}if(!r.ok)throw Error(d.detail||'导入失败');status.textContent=(d.duplicate?'论文已存在':'导入完成')+(d.collection_ids?.length?'，已收进所选收藏夹':'，已加入论文库');button.textContent='已完成';}catch(e){status.textContent=e.message;button.disabled=false;}}
-$('searchButton').onclick=async()=>{const instruction=$('instruction').value.trim();if(!instruction){$('searchStatus').textContent='请输入研究主题';return;}$('searchButton').disabled=true;$('searchStatus').textContent='正在整理检索词并查询公开书目…';$('results').replaceChildren();try{render(await api('/api/library/research-search',{instruction}));$('searchStatus').textContent='检索完成';}catch(e){$('searchStatus').textContent=e.message;}finally{$('searchButton').disabled=false;}};
-loadCollections().catch(()=>{});})();
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
+
+  let arxiv = [];
+  let other = [];
+  let searchData = null;
+  let batchIndex = 0;
+  const summaryState = new Map();
+
+  async function api(url, body) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(data.detail || '请求未完成');
+    return data;
+  }
+
+  async function loadCollections() {
+    const response = await fetch('/api/library/collections');
+    if (!response.ok) return;
+    const data = await response.json();
+    for (const collection of data.items || []) {
+      const option = document.createElement('option');
+      option.value = collection.id;
+      option.textContent = collection.name;
+      $('collection').append(option);
+    }
+  }
+
+  function batchSize() { return 5; }
+  function currentBatch() {
+    const start = batchIndex * batchSize();
+    return arxiv.slice(start, start + batchSize());
+  }
+  function batchControls() {
+    if (arxiv.length <= batchSize()) return '';
+    const total = Math.ceil(arxiv.length / batchSize());
+    return '<div class="discover-batch-controls" aria-label="论文结果分批查看">' +
+      '<span>第 ' + (batchIndex + 1) + ' / ' + total + ' 批 · 每批 5 篇</span>' +
+      '<button type="button" class="secondary-button" id="changeBatch">换一批</button>' +
+      '</div>';
+  }
+
+  function renderArxivCard(paper, index) {
+    const state = summaryState.get(index) || {};
+    const summary = state.showTranslated ? state.translation : paper.summary;
+    const label = state.showTranslated ? '原文' : '翻译';
+    const disabled = state.loading ? ' disabled' : '';
+    const status = state.loading ? '<span class="summary-translate-status">正在翻译摘要…</span>' :
+      state.error ? '<span class="summary-translate-status">' + esc(state.error) + '</span>' : '';
+    return '<article class="discover-card">' +
+      '<h3>' + esc(paper.title) + '</h3>' +
+      '<p class="discover-meta">' + esc((paper.authors || []).slice(0, 5).join('、')) +
+      ((paper.authors || []).length > 5 ? ' 等' : '') + ' · ' + esc(paper.published || '年份待核对') +
+      ' · arXiv:' + esc(paper.arxiv_id) + '</p>' +
+      '<div class="discover-summary-row"><p class="discover-summary">' + esc(summary || '暂无摘要') + '</p>' +
+      '<button type="button" class="secondary-button summary-translate-button" data-summary-translate="' + index + '"' + disabled + '>' + label + '</button></div>' +
+      status +
+      (paper.journal_ref ? '<p class="discover-meta">出版信息线索：' + esc(paper.journal_ref) + '</p>' : '') +
+      '<div class="discover-actions"><a href="' + esc(paper.url) + '" target="_blank" rel="noopener">查看 arXiv 摘要 ↗</a>' +
+      '<button class="primary-button" data-import="' + index + '">下载并导入</button></div>' +
+      '<p class="import-status" data-status="' + index + '"></p></article>';
+  }
+
+  function renderResults() {
+    if (!searchData) return;
+    const visible = currentBatch();
+    let html = '<p class="discover-notice">' + esc(searchData.notice) + '<br>本次搜索词：' +
+      esc(searchData.search_terms) + '</p>';
+    html += '<h2 class="discover-section-title">arXiv 预印本 · ' + arxiv.length + ' 篇</h2>';
+    html += batchControls();
+    if (!visible.length) {
+      html += '<p class="discover-card">暂时没有找到匹配的 arXiv 论文。可以缩短主题或改用英文技术关键词。</p>';
+    } else {
+      visible.forEach((paper, offset) => {
+        html += renderArxivCard(paper, batchIndex * batchSize() + offset);
+      });
+    }
+    html += '<h2 class="discover-section-title">其他出版信息线索 · ' + other.length + ' 篇</h2>' +
+      '<p class="discover-notice">这些是书目搜索结果，不会下载全文。按 DOI 或出版平台入口查找，访问全文可能需要机构权限。</p>';
+    for (const paper of other) {
+      const link = /^https:\/\//i.test(paper.url || '') ?
+        '<a href="' + esc(paper.url) + '" target="_blank" rel="noopener">打开出版信息 ↗</a>' : '';
+      html += '<article class="discover-card"><h3>' + esc(paper.title) + '</h3><p class="discover-meta">' +
+        esc((paper.authors || []).join('、')) + ' · ' + esc(paper.year || '年份待核对') + '</p><p>' +
+        esc(paper.venue || '出版物信息缺失') + (paper.publisher ? ' · ' + esc(paper.publisher) : '') +
+        (paper.doi ? ' · DOI ' + esc(paper.doi) : '') + '</p>' + link + '</article>';
+    }
+    $('results').innerHTML = html;
+    bindResultActions();
+  }
+
+  function bindResultActions() {
+    document.querySelectorAll('[data-import]').forEach(button => {
+      button.onclick = () => importPaper(Number(button.dataset.import), button);
+    });
+    document.querySelectorAll('[data-summary-translate]').forEach(button => {
+      button.onclick = () => toggleSummary(Number(button.dataset.summaryTranslate));
+    });
+    const change = $('changeBatch');
+    if (change) change.onclick = () => {
+      batchIndex = (batchIndex + 1) % Math.ceil(arxiv.length / batchSize());
+      renderResults();
+    };
+  }
+
+  async function toggleSummary(index) {
+    const paper = arxiv[index];
+    if (!paper) return;
+    const state = summaryState.get(index) || {};
+    if (state.translation) {
+      state.showTranslated = !state.showTranslated;
+      summaryState.set(index, state);
+      renderResults();
+      return;
+    }
+    state.loading = true;
+    summaryState.set(index, state);
+    renderResults();
+    try {
+      const result = await api('/api/library/translate-summary', { summary: paper.summary, target: 'zh' });
+      state.translation = result.translation || '暂未返回译文。';
+      state.showTranslated = true;
+      state.error = '';
+    } catch (error) {
+      state.error = error.message;
+    } finally {
+      state.loading = false;
+      summaryState.set(index, state);
+      renderResults();
+    }
+  }
+
+  async function importPaper(index, button) {
+    const paper = arxiv[index];
+    const status = document.querySelector('[data-status="' + index + '"]');
+    const payload = {
+      arxiv_id: paper.arxiv_id,
+      collection_id: $('collection').value,
+      conflict_action: button.dataset.keep ? 'keep_both' : 'ask'
+    };
+    button.disabled = true;
+    status.textContent = '正在下载并解析论文，请稍候…';
+    try {
+      const response = await fetch('/api/library/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 409 && data.conflict) {
+        button.dataset.keep = '1';
+        button.textContent = '保留两个版本';
+        status.textContent = '库中已有相似论文。再次点击可保留两个版本，或停止导入。';
+        button.disabled = false;
+        return;
+      }
+      if (!response.ok) throw Error(data.detail || '导入失败');
+      status.textContent = (data.duplicate ? '论文已存在' : '导入完成') +
+        (data.collection_ids?.length ? '，已收进所选收藏夹' : '，已加入论文库');
+      button.textContent = '已完成';
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  }
+
+  $('searchButton').onclick = async () => {
+    const instruction = $('instruction').value.trim();
+    if (!instruction) {
+      $('searchStatus').textContent = '请输入研究主题';
+      return;
+    }
+    $('searchButton').disabled = true;
+    $('searchStatus').textContent = '正在整理检索词并查询公开书目…';
+    $('results').replaceChildren();
+    summaryState.clear();
+    batchIndex = 0;
+    try {
+      searchData = await api('/api/library/research-search', { instruction });
+      arxiv = searchData.arxiv_items || [];
+      other = searchData.other_items || [];
+      renderResults();
+      $('searchStatus').textContent = '检索完成';
+    } catch (error) {
+      $('searchStatus').textContent = error.message;
+    } finally {
+      $('searchButton').disabled = false;
+    }
+  };
+
+  loadCollections().catch(() => {});
+})();

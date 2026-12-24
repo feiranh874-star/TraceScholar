@@ -346,6 +346,48 @@ def test_research_discovery_falls_back_to_user_terms_when_model_json_is_invalid(
     assert response.json()['search_terms'] == 'retrieval augmented generation'
 
 
+def test_research_discovery_fetches_a_bounded_pool_for_five_item_batches(client, monkeypatch):
+    from app import discovery
+    calls = []
+    monkeypatch.setattr(discovery, 'complete_messages', lambda *a, **k: 'not json')
+    monkeypatch.setattr(discovery, '_query_arxiv', lambda params: calls.append(params) or [])
+    monkeypatch.setattr(discovery, '_crossref_search', lambda terms: [])
+    response = client.post('/api/library/research-search', json={'instruction': 'retrieval augmented generation'})
+    assert response.status_code == 200
+    assert calls and calls[0]['max_results'] == 20
+
+
+def test_discovery_summary_translation_is_ephemeral_and_grounded(client, monkeypatch):
+    from app import discovery
+    captured = {}
+    def translate(messages, **kwargs):
+        captured['messages'] = messages
+        return '这是摘要译文。'
+    monkeypatch.setattr(discovery, 'complete_messages', translate)
+    response = client.post('/api/library/translate-summary', json={
+        'summary': 'We study reliable evidence retrieval.',
+        'target': 'zh',
+    })
+    assert response.status_code == 200
+    assert response.json() == {
+        'original': 'We study reliable evidence retrieval.',
+        'translation': '这是摘要译文。',
+        'target': 'zh',
+    }
+    assert '<abstract>\nWe study reliable evidence retrieval.\n</abstract>' in captured['messages'][1]['content']
+
+
+def test_discovery_summary_translation_removes_model_wrapper(client, monkeypatch):
+    from app import discovery
+    monkeypatch.setattr(discovery, 'complete_messages', lambda *a, **k: '<abstract>\n摘要译文\n</abstract>')
+    response = client.post('/api/library/translate-summary', json={
+        'summary': 'A short abstract.',
+        'target': 'zh',
+    })
+    assert response.status_code == 200
+    assert response.json()['translation'] == '摘要译文'
+
+
 def test_reference_discovery_shows_crossref_publication_when_no_arxiv_match(client, monkeypatch):
     monkeypatch.setattr(discovery, '_query_arxiv', lambda params: [])
     monkeypatch.setattr(discovery, '_crossref_search', lambda query: [{
