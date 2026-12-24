@@ -227,3 +227,12 @@
   .reader-tool-tabs button { padding-inline:8px; }
   .reader-bilingual { grid-template-columns:1fr; }
 }
+
+/* Keep the translation workspace compact and use the remaining panel height
+   for the two equal, independently scrollable text panes. */
+.reader-tools-content { padding-top:4px; padding-bottom:8px; }
+.reader-tool-panel#readerToolTranslation { height:100%; min-height:100%; }
+.reader-tool-panel#readerToolTranslation > .reader-info.reader-translation { height:100%; min-height:0; display:flex; flex-direction:column; }
+.reader-tool-panel#readerToolTranslation .reader-translation-heading { margin-bottom:4px; }
+.reader-tool-panel#readerToolTranslation .reader-translation-actions { margin:4px 0 8px; }
+.reader-tool-panel#readerToolTranslation .reader-bilingual { flex:1 1 auto; min-height:0; grid-template-rows:minmax(280px,1fr); }

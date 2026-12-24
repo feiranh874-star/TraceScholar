@@ -116,6 +116,8 @@ test('translation panes have a shared fixed-height scroll frame and no redundant
  assert.doesNotMatch(html,/选中“本页文字”中的连续原文可翻译段落/);
  assert.match(css,/\.reader-bilingual \{ grid-template-rows:minmax\(280px,clamp\(300px,45vh,520px\)\)/);
  assert.match(css,/\.reader-bilingual textarea, \.reader-bilingual \.reader-translation-result \{ height:100%; min-height:0; max-height:none/);
+ assert.match(css,/\.reader-tool-panel#readerToolTranslation > \.reader-info\.reader-translation \{ height:100%; min-height:0; display:flex; flex-direction:column; \}/);
+ assert.match(css,/\.reader-tool-panel#readerToolTranslation \.reader-bilingual \{ flex:1 1 auto; min-height:0; grid-template-rows:minmax\(280px,1fr\); \}/);
 });
 
 test('reader tools heading keeps only the current-page title',()=>{
