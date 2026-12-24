@@ -652,3 +652,28 @@ def test_comparison_map_collects_each_selected_dimension_for_each_paper(client, 
     assert [dimension["label"] for dimension in payload["dimensions"]] == ["研究问题与目标", "方法与技术路线"]
     assert all(entry["count"] == 1 for dimension in payload["dimensions"] for entry in dimension["papers"])
     assert "不代表论文质量" in payload["notice"]
+
+
+def test_comparison_map_accepts_one_paper_for_evidence_review(client, monkeypatch):
+    paper = upload(client, "Single paper", "The paper proposes an image text alignment method and reports benchmark results.")
+    calls = []
+
+    def fake_search(question, *, paper_ids, limit, relax_query_coverage):
+        calls.append(paper_ids[0])
+        evidence = RetrievalEvidenceRecord(
+            evidence_id="single:chunk",
+            text="The paper proposes an image text alignment method.",
+            source=SourceReference(paper_id=paper_ids[0], work_id=paper_ids[0], page_start=1, page_end=1),
+            filename="paper.pdf",
+        )
+        return [evidence], 1
+
+    monkeypatch.setattr(research, "search_evidence", fake_search)
+    response = client.post(
+        "/api/research/comparison-map",
+        json={"paper_ids": [paper["paper_id"]], "dimension_ids": ["method"]},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["papers"][0]["paper_id"] == paper["paper_id"]
+    assert calls == [paper["paper_id"]]

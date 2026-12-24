@@ -103,7 +103,7 @@ class ComparisonRequest(BaseModel):
 class ComparisonMapRequest(BaseModel):
     """Local evidence map for a guided multi-paper comparison."""
 
-    paper_ids: list[str] = Field(min_length=2, max_length=5)
+    paper_ids: list[str] = Field(min_length=1, max_length=5)
     dimension_ids: list[Literal[
         "problem", "method", "experiment", "results", "limitations"
     ]] = Field(default_factory=lambda: [

@@ -21,7 +21,11 @@
   function updateControls() {
     const selected = selectedIds().length;
     byId('selectionCount').textContent = '已选 '+selected+' 篇';
-    byId('runComparison').disabled = selected < 2 || selectedDimensions().length < 1;
+    byId('runComparison').disabled = selected < 1 || selectedDimensions().length < 1;
+    byId('runComparison').textContent = selected === 1 ? '梳理单篇证据' : '查看证据与对比';
+    byId('selectionHint').textContent = selected === 1
+      ? '已选 1 篇，将按各个角度整理这篇论文的原文证据。'
+      : '可以选一篇整理证据，也可以最多选 5 篇进行对比。';
     byId('paperError').hidden = true;
     byId('dimensionError').hidden = selectedDimensions().length > 0;
     if (!selectedDimensions().length) byId('dimensionError').textContent = '请至少选择一个对比角度。';
@@ -65,7 +69,7 @@
   function renderCoverageTable(data) {
     const heads=data.papers.map((paper)=>'<th>'+escapeHtml(paper.title)+'</th>').join('');
     const rows=data.dimensions.map((dimension)=>'<tr><th scope="row">'+escapeHtml(dimension.label)+'</th>'+data.papers.map((paper)=>{const item=dimension.papers.find((entry)=>entry.paper_id===paper.paper_id);const count=item?.count||0;return '<td><span class="coverage-cell'+(!count?' is-empty':'')+'">'+count+' / '+data.max_evidence_per_paper+'</span></td>';}).join('')+'</tr>').join('');
-    return '<table><thead><tr><th>对比维度</th>'+heads+'</tr></thead><tbody>'+rows+'</tbody></table>';
+    return '<table><thead><tr><th>'+(data.papers.length===1?'分析角度':'对比维度')+'</th>'+heads+'</tr></thead><tbody>'+rows+'</tbody></table>';
   }
   function renderEvidence(data) {
     return data.dimensions.map((dimension)=>'<details class="evidence-dimension" open><summary>'+escapeHtml(dimension.label)+'</summary><div class="evidence-dimension-body">'+data.papers.map((paper)=>{
@@ -95,14 +99,23 @@
   }
   async function runComparison() {
     const paperIds=selectedIds(),dimensionIds=selectedDimensions();
-    if(paperIds.length<2||paperIds.length>5){byId('paperError').textContent='请选择 2–5 篇论文。';byId('paperError').hidden=false;return;}
+    if(paperIds.length<1||paperIds.length>5){byId('paperError').textContent='请选择 1–5 篇论文。';byId('paperError').hidden=false;return;}
     if(!dimensionIds.length){byId('dimensionError').textContent='请至少选择一个对比角度。';byId('dimensionError').hidden=false;return;}
-    const button=byId('runComparison');button.disabled=true;button.textContent='正在检索各篇论文…';
+    const singlePaper=paperIds.length===1;
+    const button=byId('runComparison');button.disabled=true;button.textContent=singlePaper?'正在整理原文证据…':'正在检索各篇论文…';
     byId('comparisonResults').hidden=false;byId('mapStatus').textContent='逐篇检索中';byId('radarChart').innerHTML='<p class="compare-loading">正在按维度检索各篇论文的原文证据…</p>';byId('coverageTable').replaceChildren();byId('evidenceResults').replaceChildren();byId('summaryResult').innerHTML='<p class="compare-loading">证据图生成后将继续整理对比总结。</p>';
+    byId('radarChart').hidden=singlePaper;
+    document.querySelector('.summary-card').hidden=singlePaper;
+    byId('resultsKicker').textContent=singlePaper?'PAPER EVIDENCE':'EVIDENCE MAP';
+    byId('resultsTitle').textContent=singlePaper?'单篇证据梳理':'多维证据图';
+    byId('resultsDescription').textContent=singlePaper?'按分析角度整理这篇论文中检索到的原文段落。':'每个维度按各篇论文检索到的原文段落数量展示。';
+    byId('evidenceStep').textContent=singlePaper?'03':'04';
     byId('comparisonResults').scrollIntoView({block:'start',behavior:'smooth'});
     try {
       const map=await request('/api/research/comparison-map',{paper_ids:paperIds,dimension_ids:dimensionIds});
-      byId('radarChart').innerHTML=radarSvg(map);byId('coverageTable').innerHTML=renderCoverageTable(map);byId('mapNotice').textContent=map.notice;byId('evidenceResults').innerHTML=renderEvidence(map);byId('mapStatus').textContent='原文证据图已完成';
+      if(!singlePaper)byId('radarChart').innerHTML=radarSvg(map);
+      byId('coverageTable').innerHTML=renderCoverageTable(map);byId('mapNotice').textContent=map.notice;byId('evidenceResults').innerHTML=renderEvidence(map);byId('mapStatus').textContent=singlePaper?'单篇证据已整理':'原文证据图已完成';
+      if(singlePaper)return;
       button.textContent='正在整理对比总结…';
       const labels=dimensionIds.map((id)=>map.dimensions.find((item)=>item.id===id)?.label).filter(Boolean);
       const question='请根据提供的原文证据，比较所选论文在以下维度的共同点与差异：'+labels.join('、')+'。按维度分别说明各篇论文实际写了什么，区分作者已报告的方法和实验结果、作者自述的局限与未来计划。每个事实都要引用相应论文的证据编号；证据不足或论文未报告时直说，不要推断。最后用一两句概括最重要的差异。';
@@ -114,7 +127,7 @@
       }
     } catch (error) {
       byId('mapStatus').textContent='证据检索失败';byId('radarChart').innerHTML='<p class="compare-error">'+escapeHtml(error.message)+'</p>';
-    } finally {button.disabled=selectedIds().length<2||selectedDimensions().length===0;button.textContent='重新运行对比';}
+    } finally {button.disabled=selectedIds().length<1||selectedDimensions().length===0;button.textContent=selectedIds().length===1?'梳理单篇证据':'查看证据与对比';}
   }
   byId('paperList').addEventListener('change',(event)=>{
     const input=event.target.closest('input[type="checkbox"]');if(!input)return;
@@ -126,21 +139,5 @@
   byId('dimensionOptions').addEventListener('change',updateControls);
   byId('resetDimensions').addEventListener('click',()=>{document.querySelectorAll('#dimensionOptions input').forEach((input)=>{input.checked=true;});updateControls();});
   byId('runComparison').addEventListener('click',runComparison);
-  const mobileMenu=byId('compareMobileMenu');
-  mobileMenu.addEventListener('click',()=>{
-    const open=!byId('sidebar').classList.contains('is-open');
-    byId('sidebar').classList.toggle('is-open',open);
-    document.body.classList.toggle('nav-open',open);
-    mobileMenu.setAttribute('aria-expanded',String(open));
-    mobileMenu.setAttribute('aria-label',open?'关闭导航':'打开导航');
-  });
-  document.addEventListener('click',(event)=>{
-    if(document.body.classList.contains('nav-open')&&!event.target.closest('#sidebar,#compareMobileMenu')){
-      byId('sidebar').classList.remove('is-open');document.body.classList.remove('nav-open');mobileMenu.setAttribute('aria-expanded','false');mobileMenu.setAttribute('aria-label','打开导航');
-    }
-  });
-  document.addEventListener('keydown',(event)=>{
-    if(event.key==='Escape'){byId('sidebar').classList.remove('is-open');document.body.classList.remove('nav-open');mobileMenu.setAttribute('aria-expanded','false');mobileMenu.setAttribute('aria-label','打开导航');}
-  });
   loadPapers().catch((error)=>{byId('paperList').innerHTML='<p class="compare-error">'+escapeHtml(error.message)+'</p>';});
 })();

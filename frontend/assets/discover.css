@@ -18,11 +18,4 @@
 /* Use the same persistent navigation shell as the paper library. */
 .discover-header,.discover-main{margin-left:var(--sidebar-width)}
 .discover-page.sidebar-is-collapsed .discover-header,.discover-page.sidebar-is-collapsed .discover-main{margin-left:64px}
-@media(max-width:960px){
-  .discover-page .discover-sidebar{position:static;inset:auto;width:100%;max-height:none;min-height:0;transform:none;flex-direction:row;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;padding:8px 12px;box-shadow:none}
-  .discover-page .discover-sidebar .brand,.discover-page .discover-sidebar .nav-section-label,.discover-page .discover-sidebar [data-tools-navigation],.discover-page .discover-sidebar>a.nav-item{display:none}
-  .discover-page .discover-sidebar .sidebar-collapse-toggle{display:none}
-  .discover-page .discover-sidebar .primary-nav{display:flex;flex-direction:row;gap:4px;margin:0;white-space:nowrap}
-  .discover-page .discover-sidebar .nav-item{min-height:36px;padding:7px 9px;font-size:12px}
-  .discover-header,.discover-main,.discover-page.sidebar-is-collapsed .discover-header,.discover-page.sidebar-is-collapsed .discover-main{margin-left:0}
-}
+@media(max-width:960px){.discover-header,.discover-main,.discover-page.sidebar-is-collapsed .discover-header,.discover-page.sidebar-is-collapsed .discover-main{margin-left:0}.sidebar-page-mobile-menu{position:relative;z-index:36;flex:none}}

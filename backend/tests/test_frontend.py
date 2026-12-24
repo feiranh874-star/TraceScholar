@@ -78,3 +78,13 @@ def test_guided_paper_comparison_has_a_dedicated_sidebar_page_and_api():
     assert '证据链路' in page.text
     assert 'href="/compare"' in tools_nav.text
     assert '/api/research/comparison-map' in api['paths']
+
+
+def test_sidebar_pages_share_the_complete_navigation_and_mobile_toggle():
+    for path in ['/workspace', '/discover', '/compare']:
+        page = client.get(path)
+        assert page.status_code == 200
+        assert 'class="sidebar" id="sidebar"' in page.text
+        assert 'data-sidebar-paper-count' in page.text
+        assert 'data-sidebar-api-state' in page.text
+        assert 'data-sidebar-mobile' in page.text

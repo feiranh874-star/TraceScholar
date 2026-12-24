@@ -26,28 +26,58 @@
   function current() { const q=new URLSearchParams(location.search);return tools.find(t => t.id === (q.get('tool')|| (q.get('tab')==='translation'?'translation':null))); }
   function initSidebar() {
     const button=document.querySelector('[data-sidebar-collapse]');
-    if(!button)return;
-    const storageKey='tracescholar-sidebar-collapsed';
-    const setCollapsed=(collapsed,save=false)=>{
-      document.body.classList.toggle('sidebar-is-collapsed',collapsed);
-      const label=collapsed?'展开侧边栏':'收起侧边栏';
-      button.setAttribute('aria-label',label);
-      button.setAttribute('title',label);
-      button.setAttribute('aria-expanded',String(!collapsed));
-      if(save)try{localStorage.setItem(storageKey,String(collapsed));}catch{}
+    if(button) {
+      const storageKey='tracescholar-sidebar-collapsed';
+      const setCollapsed=(collapsed,save=false)=>{
+        document.body.classList.toggle('sidebar-is-collapsed',collapsed);
+        const label=collapsed?'展开侧边栏':'收起侧边栏';
+        button.setAttribute('aria-label',label);
+        button.setAttribute('title',label);
+        button.setAttribute('aria-expanded',String(!collapsed));
+        if(save)try{localStorage.setItem(storageKey,String(collapsed));}catch{}
+      };
+      let collapsed=false;
+      try{collapsed=localStorage.getItem(storageKey)==='true';}catch{}
+      setCollapsed(collapsed);
+      button.onclick=()=>setCollapsed(!document.body.classList.contains('sidebar-is-collapsed'),true);
+    }
+
+    const mobileButtons=Array.from(document.querySelectorAll('[data-sidebar-mobile]'));
+    if(!mobileButtons.length)return;
+    const sidebar=document.querySelector('.sidebar');
+    const closeMobileSidebar=()=>{
+      sidebar.classList.remove('is-open');
+      document.body.classList.remove('nav-open');
+      mobileButtons.forEach(item=>{
+        item.setAttribute('aria-expanded','false');
+        item.setAttribute('aria-label','打开导航');
+      });
     };
-    let collapsed=false;
-    try{collapsed=localStorage.getItem(storageKey)==='true';}catch{}
-    setCollapsed(collapsed);
-    button.onclick=()=>setCollapsed(!document.body.classList.contains('sidebar-is-collapsed'),true);
+    mobileButtons.forEach(item=>item.addEventListener('click',()=>{
+      const open=!sidebar.classList.contains('is-open');
+      sidebar.classList.toggle('is-open',open);
+      document.body.classList.toggle('nav-open',open);
+      mobileButtons.forEach(button=>{
+        button.setAttribute('aria-expanded',String(open));
+        button.setAttribute('aria-label',open?'关闭导航':'打开导航');
+      });
+    }));
+    document.addEventListener('click',event=>{
+      if(document.body.classList.contains('nav-open')&&!event.target.closest('.sidebar,[data-sidebar-mobile]'))closeMobileSidebar();
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape')closeMobileSidebar();
+    });
   }
   function navigation() {
-    const compareActive=location.pathname==='/compare'?' is-active':'';
-    const current=compareActive?' aria-current="page"':'';
-    if(document.body.classList.contains('has-tool-sidebar')) {
-      return '<nav class="tools-navigation" aria-label="科研应用"><a class="nav-item research-tools-link" href="/?view=tools"><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a><a class="nav-item paper-comparison-link'+compareActive+'" href="/compare"'+current+'><span class="nav-icon" aria-hidden="true">⇄</span>论文对比分析</a></nav>';
-    }
-    return '<nav class="tools-navigation" aria-label="科研应用"><a class="nav-item research-tools-link" href="/?view=tools" data-view="tools"><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a><a class="nav-item paper-comparison-link'+compareActive+'" href="/compare"'+current+'><span class="nav-icon" aria-hidden="true">⇄</span>论文对比分析</a></nav>';
+    const isWorkspace=location.pathname==='/workspace';
+    const isCompare=location.pathname==='/compare';
+    const homeAttribute=document.body.classList.contains('has-tool-sidebar')?'':' data-view="tools"';
+    const workspaceActive=isWorkspace?' is-active':'';
+    const comparisonActive=isCompare?' is-active':'';
+    const workspaceCurrent=isWorkspace?' aria-current="page"':'';
+    const comparisonCurrent=isCompare?' aria-current="page"':'';
+    return '<nav class="tools-navigation" aria-label="科研应用"><a class="nav-item research-tools-link'+workspaceActive+'" href="/?view=tools"'+homeAttribute+workspaceCurrent+'><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a><a class="nav-item paper-comparison-link'+comparisonActive+'" href="/compare"'+comparisonCurrent+'><span class="nav-icon" aria-hidden="true">⇄</span>论文对比分析</a></nav>';
   }
   function mount() {
     document.querySelectorAll('[data-tools-navigation]').forEach(host => {
@@ -56,6 +86,26 @@
     document.querySelectorAll('[data-tools-catalog]').forEach(host => {
       host.innerHTML=[...new Set(tools.map(t=>t.group))].map(group=>'<section class="tool-catalog-group"><h3>'+group+'</h3><div class="tool-catalog-grid">'+tools.filter(t=>t.group===group).map(t=>'<a class="tool-catalog-card" href="'+href(t)+'" target="_blank" rel="noopener"><strong>'+t.name+'<span aria-hidden="true">↗</span></strong><p>'+esc(t.description)+'</p></a>').join('')+'</div></section>').join('');
     });
+    if(document.querySelector('[data-sidebar-api-state]')) {
+      fetch('/health',{headers:{Accept:'application/json'}}).then(response=>{
+        if(!response.ok)throw new Error('服务未连接');
+        return response.json();
+      }).then(()=>{
+        document.querySelectorAll('[data-sidebar-api-state]').forEach(host=>{
+          host.innerHTML='<span class="status-dot is-online"></span><div><strong>服务已连接</strong><small>演示账号共享资料库</small></div>';
+        });
+      }).catch(()=>{
+        document.querySelectorAll('[data-sidebar-api-state]').forEach(host=>{
+          host.innerHTML='<span class="status-dot is-offline"></span><div><strong>服务未连接</strong><small>请检查后端服务</small></div>';
+        });
+      });
+    }
+    if(document.querySelector('[data-sidebar-paper-count]')) {
+      fetch('/api/papers?limit=1',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(data=>{
+        if(!data)return;
+        document.querySelectorAll('[data-sidebar-paper-count]').forEach(count=>{count.textContent=String(data.total??0);});
+      }).catch(()=>{});
+    }
   }
   function applyHome() {
     const tool=current(), focused=tool?.kind==='home';
