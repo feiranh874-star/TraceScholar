@@ -101,3 +101,26 @@ test('reader keeps the paper full-screen and switches auxiliary tools in one pan
  assert.match(js,/reader-paper-fr/);
  assert.match(css,/grid-template-columns:minmax\(0,var\(--reader-paper-fr\)\)/);
 });
+
+test('reader places page navigation in the lower document caption',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
+ const caption=html.slice(html.indexOf('<div class="reader-document-caption"'),html.indexOf('</section>',html.indexOf('<div class="reader-document-caption"')));
+ const toolbar=html.slice(html.indexOf('<div class="reader-document-toolbar"'),html.indexOf('</div>',html.indexOf('<div class="reader-document-toolbar"'))+6);
+ assert.match(caption,/class="page-controls"/);
+ assert.doesNotMatch(toolbar,/class="page-controls"/);
+});
+
+test('translation panes have a shared fixed-height scroll frame and no redundant helper copy',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../assets/reader.css'),'utf8');
+ assert.doesNotMatch(html,/选中“本页文字”中的连续原文可翻译段落/);
+ assert.match(css,/\.reader-bilingual \{ grid-template-rows:minmax\(280px,clamp\(300px,45vh,520px\)\)/);
+ assert.match(css,/\.reader-bilingual textarea, \.reader-bilingual \.reader-translation-result \{ height:100%; min-height:0; max-height:none/);
+});
+
+test('reader tools heading keeps only the current-page title',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
+ const heading=html.slice(html.indexOf('<div class="reader-tools-heading"'),html.indexOf('</div>',html.indexOf('<div class="reader-tools-heading"'))+6);
+ assert.match(heading,/<h2>当前页工具<\/h2>/);
+ assert.doesNotMatch(heading,/论文辅助功能|section-kicker/);
+});

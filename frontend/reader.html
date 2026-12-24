@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>论文阅读 · TraceScholar</title><link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml">
     <link rel="stylesheet" href="/assets/app.css?v=37" />
-    <link rel="stylesheet" href="/assets/reader.css?v=15" />
+    <link rel="stylesheet" href="/assets/reader.css?v=16" />
     <link rel="stylesheet" href="/assets/vision.css?v=2" />
     <script src="/assets/classification.js?v=2" defer></script><script src="/assets/vendor/katex/katex.min.js?v=0.16.22" defer></script>
     <script src="/assets/vision-ui.js?v=6" defer></script>
@@ -29,14 +29,13 @@
       <div class="reader-layout" id="readerLayout">
         <section class="reader-document" aria-label="原版论文">
           <div class="reader-document-toolbar">
-            <div class="page-controls"><button id="prevPage" aria-label="上一页">←</button><label class="sr-only" for="pageNumber">页码</label><input id="pageNumber" type="number" min="1" value="1" /><span id="pageTotal">/ —</span><button id="nextPage" aria-label="下一页">→</button></div>
             <div class="reader-fit-tools"><button class="reader-fit-button" id="fitWidth" type="button" aria-pressed="true">适应宽度</button><button class="reader-fit-button" id="fitPage" type="button">适应整页</button><label for="readerZoom" class="sr-only">缩放</label><input id="readerZoom" type="range" min="60" max="180" value="100" /><span id="readerZoomLabel">宽度</span></div>
           </div>
           <div class="reader-canvas" id="readerCanvas"><div class="reader-image-stage"><div class="reader-page-sheet"><img id="originalPdfImage" alt="当前页原版 PDF" /><div id="sourceHighlights" aria-hidden="true"></div><div id="citationLayer" aria-label="本页引用序号"></div></div><span id="imageStatus" role="status">正在加载原版页面…</span></div></div>
-          <p class="reader-document-caption" id="readerPageLabel">原版页面 · 第 1 页</p>
+          <div class="reader-document-caption"><span id="readerPageLabel">原版页面 · 第 1 页</span><div class="page-controls"><button id="prevPage" aria-label="上一页">←</button><label class="sr-only" for="pageNumber">页码</label><input id="pageNumber" type="number" min="1" value="1" /><span id="pageTotal">/ —</span><button id="nextPage" aria-label="下一页">→</button></div></div>
         </section>
         <aside class="reader-text-panel reader-tools-panel" aria-label="论文辅助功能区">
-          <div class="reader-tools-heading"><div><span class="section-kicker">论文辅助功能</span><h2>当前页工具</h2></div><span class="reader-tools-page" id="readerToolsPage">第 1 页</span></div>
+          <div class="reader-tools-heading"><h2>当前页工具</h2><span class="reader-tools-page" id="readerToolsPage">第 1 页</span></div>
           <nav class="reader-tool-tabs" role="tablist" aria-label="辅助功能切换">
             <button type="button" role="tab" id="readerToolTabText" data-reader-tool="text" aria-controls="readerToolText" aria-selected="true">本页文字</button>
             <button type="button" role="tab" id="readerToolTabOverview" data-reader-tool="overview" aria-controls="readerToolOverview" aria-selected="false">AI 快速解读</button>
@@ -64,7 +63,6 @@
             <section class="reader-tool-panel" id="readerToolTranslation" role="tabpanel" aria-labelledby="readerToolTabTranslation" hidden>
               <section class="reader-info reader-translation" id="bilingualPanel" aria-labelledby="translationHeading">
                 <div class="reader-extra-links reader-translation-heading"><h2 id="translationHeading">翻译当前页</h2><span id="translationPageHint" class="reader-hint"></span><button id="returnToReader" type="button">返回本页文字 ↑</button></div>
-                <p class="reader-hint">选中“本页文字”中的连续原文可翻译段落，也可以直接翻译当前整页。译文会逐页保存，不会离开论文。</p>
                 <div class="reader-translation-actions"><label class="reader-field">目标语言<select id="translationTarget"><option value="zh">译成中文</option><option value="en">译成英文</option></select></label><button class="primary-button" type="button" id="translateButton" disabled>翻译段落</button><button class="secondary-button" type="button" id="translatePageButton" disabled>翻译当前整页</button><a id="batchTranslateLink" target="_blank" rel="noopener">多篇批量翻译 ↗</a></div>
                 <p id="pageTranslationStatus" class="reader-hint" role="status" aria-live="polite"></p><button id="resumePageTranslation" type="button" hidden>继续本页翻译任务</button>
                 <div class="reader-bilingual"><label class="reader-field">原文（选中段落后可替换）<textarea id="translationSource" rows="10" maxlength="8000" placeholder="先到“本页文字”选中一段，或粘贴连续原文"></textarea></label><div class="reader-field"><span>译文</span><div id="translationResult" class="reader-translation-result" aria-live="polite">本页尚未翻译。</div></div></div>
