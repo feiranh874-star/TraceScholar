@@ -17,7 +17,11 @@ REF=re.compile(r'^\s*\[(\d{1,4})\]\s*(.*)')
 
 
 def source(metadata,page,bbox=None):
-    return {'paper_id':metadata['paper_id'],'work_id':metadata['work_id'],
+    # Older imports predate the ``work_id`` metadata field.  Analysis results
+    # still need a stable identifier for the current paper, so use its paper
+    # id as a backwards-compatible fallback instead of failing the whole page
+    # analysis with a KeyError.
+    return {'paper_id':metadata['paper_id'],'work_id':metadata.get('work_id') or metadata['paper_id'],
             'version_label':metadata.get('version_label'),'page_start':page,'page_end':page,'bbox':bbox}
 
 
