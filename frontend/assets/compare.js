@@ -6,6 +6,8 @@
   const chartLabels = {problem:'研究问题',method:'方法',experiment:'实验',results:'结果',limitations:'局限'};
   let papers = [];
   const selectedPaperIds = new Set();
+  let relevanceState = {key:'', data:null, pending:false};
+  let relevanceSequence = 0;
   const selectedIds = () => Array.from(selectedPaperIds);
   const selectedDimensions = () => Array.from(document.querySelectorAll('#dimensionOptions input:checked'), (input) => input.value);
   async function request(url, body) {
@@ -21,7 +23,9 @@
   function updateControls() {
     const selected = selectedIds().length;
     byId('selectionCount').textContent = '已选 '+selected+' 篇';
-    byId('runComparison').disabled = selected < 1 || selectedDimensions().length < 1;
+    const selectedKey = selectedIds().sort().join('|');
+    const relevanceReady = selected < 2 || (relevanceState.key === selectedKey && relevanceState.data?.all_related);
+    byId('runComparison').disabled = selected < 1 || selectedDimensions().length < 1 || relevanceState.pending || !relevanceReady;
     byId('runComparison').textContent = selected === 1 ? '梳理单篇证据' : '查看证据与对比';
     byId('selectionHint').textContent = selected === 1
       ? '已选 1 篇，将按各个角度整理这篇论文的原文证据。'
@@ -29,6 +33,36 @@
     byId('paperError').hidden = true;
     byId('dimensionError').hidden = selectedDimensions().length > 0;
     if (!selectedDimensions().length) byId('dimensionError').textContent = '请至少选择一个对比角度。';
+  }
+  function renderRelevance(data) {
+    const result = byId('relevanceResult');
+    result.hidden = false;
+    result.className = 'relevance-result ' + (data.all_related ? 'is-related' : 'is-unrelated');
+    const rows = data.pairs.map(pair => '<div class="relevance-row"><strong>' + escapeHtml(pair.left_title) + ' ↔ ' + escapeHtml(pair.right_title) + '</strong><span>相关性 ' + Math.round(pair.similarity * 100) + '%</span><small>共享关键词：' + escapeHtml(pair.shared_keywords.join('、') || '暂无') + '</small></div>').join('');
+    result.innerHTML = '<strong>' + (data.all_related ? '相关性检查通过，可以开始对比' : '关键词重合不足，当前不能进行多篇对比') + '</strong><p>指标是标题与摘要关键词的 TF-IDF 余弦相似度。每组至少共享 2 个关键词才通过。</p>' + rows;
+  }
+  async function checkRelevance() {
+    const paperIds = selectedIds();
+    const key = paperIds.slice().sort().join('|');
+    const sequence = ++relevanceSequence;
+    relevanceState = {key, data:null, pending:true, sequence};
+    const result = byId('relevanceResult');
+    result.hidden = false;
+    result.className = 'relevance-result is-checking';
+    result.textContent = '正在根据标题与摘要关键词检查论文相关性…';
+    updateControls();
+    try {
+      const data = await request('/api/research/comparison-relevance', {paper_ids:paperIds});
+      if (relevanceState.key !== key || relevanceState.sequence !== sequence) return;
+      relevanceState = {key, data, pending:false};
+      renderRelevance(data);
+    } catch (error) {
+      if (relevanceState.key !== key || relevanceState.sequence !== sequence) return;
+      relevanceState = {key, data:null, pending:false};
+      result.className = 'relevance-result is-unrelated';
+      result.textContent = '相关性暂时无法检查：' + error.message;
+    }
+    updateControls();
   }
   function renderPapers() {
     const query = byId('paperSearch').value.trim().toLocaleLowerCase('zh-CN');
@@ -112,6 +146,13 @@
     byId('evidenceStep').textContent=singlePaper?'03':'04';
     byId('comparisonResults').scrollIntoView({block:'start',behavior:'smooth'});
     try {
+      if (!singlePaper && (!relevanceState.data?.all_related || relevanceState.key !== paperIds.slice().sort().join('|'))) {
+        byId('mapStatus').textContent = '相关性检查未通过';
+        return;
+      }
+      if (singlePaper) {
+        byId('relevanceResult').hidden = true;
+      }
       const map=await request('/api/research/comparison-map',{paper_ids:paperIds,dimension_ids:dimensionIds});
       if(!singlePaper)byId('radarChart').innerHTML=radarSvg(map);
       byId('coverageTable').innerHTML=renderCoverageTable(map);byId('mapNotice').textContent=map.notice;byId('evidenceResults').innerHTML=renderEvidence(map);byId('mapStatus').textContent=singlePaper?'单篇证据已整理':'原文证据图已完成';
@@ -134,6 +175,12 @@
     if(input.checked)selectedPaperIds.add(input.value);else selectedPaperIds.delete(input.value);
     if(selectedIds().length>5){selectedPaperIds.delete(input.value);input.checked=false;byId('paperError').textContent='目前一次最多对比 5 篇，便于逐篇保留完整证据。';byId('paperError').hidden=false;}
     updateControls();
+    if (selectedIds().length >= 2) checkRelevance();
+    else {
+      relevanceState = {key:'',data:null,pending:false};
+      byId('relevanceResult').hidden = true;
+      updateControls();
+    }
   });
   byId('paperSearch').addEventListener('input',renderPapers);
   byId('dimensionOptions').addEventListener('change',updateControls);

@@ -125,6 +125,19 @@ class ComparisonMapRequest(BaseModel):
         return value
 
 
+class ComparisonRelevanceRequest(BaseModel):
+    """Compare titles and abstracts before retrieving detailed evidence."""
+
+    paper_ids: list[str] = Field(min_length=2, max_length=5)
+
+    @field_validator("paper_ids")
+    @classmethod
+    def paper_ids_must_be_unique(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("paper_ids must be unique")
+        return value
+
+
 class RetrievalEvidenceRecord(EvidenceRecord):
     paper_title: str | None = None
     filename: str

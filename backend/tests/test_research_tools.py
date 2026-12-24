@@ -6,13 +6,15 @@ import subprocess
 import time
 import urllib.error
 import uuid
+from types import SimpleNamespace
 import pymupdf
 import pytest
 from fastapi.testclient import TestClient
-from app import papers, ocr, reading, discovery
+from app import papers, ocr, reading, discovery, research
 from app.config import Settings
 from app.main import create_app
 from app.llm import LLMServiceError
+from app.models import RetrievalEvidenceRecord, SourceReference
 
 @pytest.fixture
 def client(tmp_path,monkeypatch):
@@ -36,6 +38,52 @@ def upload(client,title,texts,scanned=False):
     r=client.post('/api/papers',files={'file':('paper.pdf',pdf(title,texts,scanned),'application/pdf')})
     assert r.status_code==201,r.text
     return r.json()
+
+
+def test_frequent_terms_returns_repeated_terms_and_page_locations(client):
+    paper = upload(client, 'Semantic Alignment', [
+        'Semantic alignment learns semantic representations from paired image text data. '
+        'The alignment method improves retrieval by comparing image and text representations.'
+    ])
+
+    response = client.get(f"/api/papers/{paper['paper_id']}/frequent-terms")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload['terms']
+    assert any(item['term'] == 'semantic' and item['frequency'] >= 2 for item in payload['terms'])
+    assert all(item['pages'] == [1] for item in payload['terms'])
+
+
+def test_term_explanation_separates_article_and_other_paper_evidence(client, monkeypatch):
+    paper = upload(client, 'Semantic Alignment', ['Semantic alignment joins image and text representations.'])
+    other = upload(client, 'Text Image Retrieval', ['Semantic image text alignment improves retrieval quality.'])
+
+    def fake_search(_term, *, paper_ids, limit, relax_query_coverage):
+        paper_id = paper_ids[0]
+        evidence = RetrievalEvidenceRecord(
+            evidence_id=f'{paper_id}:term',
+            text='Semantic alignment joins image and text representations.',
+            source=SourceReference(paper_id=paper_id, work_id=paper_id, page_start=1, page_end=1),
+            filename='paper.pdf', paper_title='Paper title',
+        )
+        return [evidence], 1
+
+    monkeypatch.setattr(reading, 'search_evidence', fake_search)
+    monkeypatch.setattr(
+        research, '_answer_with_evidence',
+        lambda *args, **kwargs: SimpleNamespace(model_dump=lambda: {'answer': '本文定义与其他论文用法已按来源整理。'}),
+    )
+
+    response = client.post(f"/api/papers/{paper['paper_id']}/term-explanation", json={'term': 'semantic alignment'})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload['paper_evidence']) == 1
+    assert payload['paper_evidence'][0]['source']['paper_id'] == paper['paper_id']
+    assert len(payload['academic_evidence']) == 1
+    assert payload['academic_evidence'][0]['source']['paper_id'] == other['paper_id']
+    assert payload['answer']['answer']
 
 def test_ocr_persists_text_index_and_skips_completed_on_retry(client,monkeypatch):
     paper=upload(client,'Scan',['Scanned attention text','Second scan'],scanned=True)

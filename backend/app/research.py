@@ -1,6 +1,8 @@
 """Research retrieval and evidence-grounded answer endpoints."""
 
+import math
 import re
+from collections import Counter
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -13,13 +15,14 @@ from app.models import (
     AnswerResponse,
     ComparisonRequest,
     ComparisonMapRequest,
+    ComparisonRelevanceRequest,
     LibraryMentionRequest,
     RetrievalEvidenceRecord,
     RetrievalRequest,
     RetrievalResponse,
 )
 from app import papers as paper_store
-from app.retrieval import search_evidence
+from app.retrieval import search_evidence, tokenize
 
 
 router = APIRouter(prefix="/api/research", tags=["research"])
@@ -45,6 +48,13 @@ COMPARISON_DIMENSIONS = {
         "label": "局限与未来工作",
         "query": "limitations future work further research shortcomings discussion conclusion",
     },
+}
+
+RELEVANCE_GENERIC_TERMS = {
+    "abstract", "approach", "based", "different", "effect", "evaluate", "evaluation",
+    "experiment", "experiments", "method", "methods", "model", "models", "paper",
+    "performance", "propose", "proposed", "result", "results", "show", "shows",
+    "study", "system", "systems", "task", "tasks", "use", "used", "uses", "using",
 }
 
 
@@ -566,4 +576,63 @@ def comparison_map(request: ComparisonMapRequest) -> dict:
         "dimensions": dimensions,
         "max_evidence_per_paper": 3,
         "notice": "覆盖度表示本地检索到的相关原文段落数，不代表论文质量或研究方向相关性评分。所有判断需回到原文核对。",
+    }
+
+
+@router.post("/comparison-relevance")
+def comparison_relevance(request: ComparisonRelevanceRequest) -> dict:
+    """Show explainable title/abstract overlap before a multi-paper comparison."""
+
+    metadata_by_id = {item["paper_id"]: item for item in paper_store._all_metadata()}
+    if any(paper_id not in metadata_by_id for paper_id in request.paper_ids):
+        raise HTTPException(status_code=404, detail="所选论文不存在，请刷新论文库后重试。")
+
+    documents: dict[str, Counter[str]] = {}
+    for paper_id in request.paper_ids:
+        paper = metadata_by_id[paper_id]
+        terms = tokenize(" ".join((paper.get("title") or "", paper.get("abstract") or "")))
+        documents[paper_id] = Counter(
+            term for term in terms
+            if len(term) >= 2 and term not in RELEVANCE_GENERIC_TERMS
+        )
+
+    document_frequency = Counter(
+        term for term_set in (set(terms) for terms in documents.values()) for term in term_set
+    )
+    total_documents = len(documents)
+    idf = {
+        term: math.log((total_documents + 1) / (frequency + 1)) + 1
+        for term, frequency in document_frequency.items()
+    }
+    vectors = {
+        paper_id: {term: count * idf[term] for term, count in terms.items()}
+        for paper_id, terms in documents.items()
+    }
+
+    pairs = []
+    ids = request.paper_ids
+    for left_index, left_id in enumerate(ids):
+        left = vectors[left_id]
+        left_norm = math.sqrt(sum(value * value for value in left.values()))
+        for right_id in ids[left_index + 1:]:
+            right = vectors[right_id]
+            right_norm = math.sqrt(sum(value * value for value in right.values()))
+            shared = set(left) & set(right)
+            dot_product = sum(left[term] * right[term] for term in shared)
+            similarity = dot_product / (left_norm * right_norm) if left_norm and right_norm else 0.0
+            ordered_terms = sorted(shared, key=lambda term: left[term] * right[term], reverse=True)[:8]
+            pairs.append({
+                "left_paper_id": left_id,
+                "left_title": metadata_by_id[left_id].get("title") or metadata_by_id[left_id]["filename"],
+                "right_paper_id": right_id,
+                "right_title": metadata_by_id[right_id].get("title") or metadata_by_id[right_id]["filename"],
+                "similarity": round(similarity, 4),
+                "shared_keywords": ordered_terms,
+                "related": len(shared) >= 2,
+            })
+    return {
+        "method": "标题与摘要关键词 TF-IDF 余弦相似度",
+        "threshold": "每组至少共享 2 个关键词，才开放多篇对比。",
+        "pairs": pairs,
+        "all_related": all(pair["related"] for pair in pairs),
     }

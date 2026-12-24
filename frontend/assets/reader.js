@@ -5,7 +5,7 @@
   const params = new URLSearchParams(location.search);
   const state = {paper:null,page:1,request:0,poll:null,fit:false,zoom:100,text:'',translating:false,ocrPage:null,translationVersion:0,translationMode:'page',translationJob:null,translationPoll:null};
 
-  const toolIds = {text:'readerToolText',overview:'readerToolOverview',translation:'readerToolTranslation',citations:'readerToolCitations',figures:'readerToolFigures',code:'readerToolCode'};
+  const toolIds = {text:'readerToolText',overview:'readerToolOverview',translation:'readerToolTranslation',citations:'readerToolCitations',figures:'readerToolFigures',code:'readerToolCode',terms:'readerToolTerms'};
   function activateReaderTool(name) {
     const active = toolIds[name] ? name : 'text';
     for (const button of document.querySelectorAll('[data-reader-tool]')) {

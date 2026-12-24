@@ -65,6 +65,8 @@ def test_reader_has_dedicated_refreshable_page_and_assets():
     assert client.get('/assets/reader.css').status_code == 200
     assert 'paperDrawer' not in client.get('/').text
     assert client.get('/reader/not-a-uuid').status_code == 422
+    assert '高频术语' in response.text
+    assert 'loadFrequentTerms' in response.text
 
 
 def test_guided_paper_comparison_has_a_dedicated_sidebar_page_and_api():

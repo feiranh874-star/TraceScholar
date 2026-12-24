@@ -378,6 +378,55 @@
       }
     } catch (error) { status.textContent = error.message; }
   }
+  async function loadFrequentTerms() {
+    const status = el('termStatus'), choices = el('termChoices');
+    status.textContent = '正在统计正文中的高频术语…';
+    choices.replaceChildren();
+    try {
+      const response = await fetch('/api/papers/' + paperId + '/frequent-terms', {cache:'no-store'});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || '术语提取失败');
+      status.textContent = data.notice;
+      for (const item of data.terms || []) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'reader-term-choice';
+        button.textContent = item.term + ' · ' + item.frequency + ' 次';
+        button.title = '出现页码：' + item.pages.join('、');
+        button.onclick = () => explainFrequentTerm(item.term, button);
+        choices.append(button);
+      }
+      if (!data.terms?.length) choices.textContent = '暂未找到重复出现的候选术语。';
+    } catch (error) { status.textContent = error.message; }
+  }
+  async function explainFrequentTerm(term, button) {
+    const output = el('termExplanation');
+    output.textContent = '正在核对“' + term + '”的本文语境和其他论文用法…';
+    document.querySelectorAll('.reader-term-choice').forEach(item => item.classList.toggle('is-selected', item === button));
+    try {
+      const response = await fetch('/api/papers/' + paperId + '/term-explanation', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({term})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || '术语解析失败');
+      output.replaceChildren();
+      const heading = document.createElement('h3'); heading.textContent = term + ' · 本文与学术用法'; output.append(heading);
+      if (data.answer?.answer) { const answer = document.createElement('p'); answer.textContent = data.answer.answer; output.append(answer); }
+      if (!data.answer?.answer) {
+        const modelNotice = document.createElement('p'); modelNotice.className = 'reader-term-source';
+        modelNotice.textContent = '已找到原文片段。配置文本模型后可生成术语解释。'; output.append(modelNotice);
+      }
+      for (const [label, items] of [['本文语境证据',data.paper_evidence],['其他已入库论文的用法',data.academic_evidence]]) {
+        const sectionHeading = document.createElement('h4'); sectionHeading.textContent = label; output.append(sectionHeading);
+        if (!items.length) {
+          const empty = document.createElement('p'); empty.className = 'reader-term-source';
+          empty.textContent = label === '其他已入库论文的用法' ? '资料库中没有找到可引用的跨论文用例。' : '当前论文没有可显示的原文片段。'; output.append(empty);
+        }
+        for (const item of items.slice(0, 4)) {
+          const quote = document.createElement('blockquote'); quote.textContent = (item.paper_title || item.filename) + ' · ' + item.text; output.append(quote);
+          const link = document.createElement('a'); link.href = '/reader/' + encodeURIComponent(item.source.paper_id) + '?page=' + item.source.page_start; link.target = '_blank'; link.textContent = '查看第 ' + item.source.page_start + ' 页'; output.append(link);
+        }
+      }
+    } catch (error) { output.textContent = error.message; }
+  }
   el('pageText').addEventListener('mouseup', () => {
     const selection = getSelection()?.toString().trim();
     if (selection && selection.length > 2) locateQuote(selection);
@@ -385,6 +434,7 @@
   popover.addEventListener('pointerenter', () => clearTimeout(hideTimer));
   popover.addEventListener('pointerleave', hidePopoverSoon);
   el('quickOverviewButton').onclick = runOverview;
+  el('loadFrequentTerms').onclick = loadFrequentTerms;
   el('findCode').onclick = loadRepositories;
   const params = new URLSearchParams(location.search);
   const observer = new MutationObserver(() => changedPage());

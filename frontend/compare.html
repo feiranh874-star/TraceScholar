@@ -7,10 +7,10 @@
   <link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/app.css?v=38">
   <link rel="stylesheet" href="/assets/tools-nav.css?v=10">
-  <link rel="stylesheet" href="/assets/compare.css?v=2">
+  <link rel="stylesheet" href="/assets/compare.css?v=3">
   <link rel="stylesheet" href="/assets/onboarding.css?v=2">
   <script src="/assets/tools-nav.js?v=10" defer></script>
-  <script src="/assets/compare.js?v=2" defer></script>
+  <script src="/assets/compare.js?v=3" defer></script>
   <script src="/assets/onboarding.js?v=5" defer></script>
 </head>
 <body class="compare-page">
@@ -40,13 +40,13 @@
   <main class="compare-main">
     <header class="compare-heading">
       <button class="mobile-menu sidebar-page-mobile-menu" id="compareMobileMenu" data-sidebar-mobile type="button" aria-label="打开导航" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-      <div><span class="section-kicker">TRACE SCHOLAR · EVIDENCE COMPARISON</span><h1>论文对比分析</h1><p>选择论文和分析角度，快速梳理原文证据。单篇整理证据，多篇对照差异。</p></div>
+      <div><h1>论文对比分析</h1><p>选择论文和分析角度，快速梳理原文证据。单篇整理证据，多篇对照差异。</p></div>
     </header>
     <section class="compare-card">
       <div class="compare-card-heading"><div><span class="compare-step">01</span><div><h2>选择论文</h2><p id="selectionHint">可以选一篇整理证据，也可以最多选 5 篇进行对比。</p></div></div><span id="selectionCount" class="compare-count">已选 0 篇</span></div>
       <label class="compare-search"><span class="sr-only">搜索论文</span><input id="paperSearch" type="search" placeholder="搜索题名、文件名或备注"></label>
       <div id="paperList" class="compare-paper-list" aria-live="polite"><p class="compare-loading">正在读取论文库…</p></div>
-      <p id="paperError" class="compare-error" role="alert" hidden></p>
+      <p id="paperError" class="compare-error" role="alert" hidden></p><section id="relevanceResult" class="relevance-result" hidden aria-live="polite"></section>
     </section>
 
     <section class="compare-card">

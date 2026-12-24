@@ -677,3 +677,37 @@ def test_comparison_map_accepts_one_paper_for_evidence_review(client, monkeypatc
     assert response.status_code == 200
     assert response.json()["papers"][0]["paper_id"] == paper["paper_id"]
     assert calls == [paper["paper_id"]]
+
+
+def test_comparison_relevance_uses_title_abstract_keyword_overlap(client, monkeypatch):
+    papers_data = [
+        {
+            "paper_id": "paper-a", "filename": "a.pdf", "title": "Image Text Alignment",
+            "abstract": "We learn semantic image text representations with contrastive pretraining.",
+        },
+        {
+            "paper_id": "paper-b", "filename": "b.pdf", "title": "Contrastive Image Text Models",
+            "abstract": "Image text alignment learns semantic representations for retrieval.",
+        },
+        {
+            "paper_id": "paper-c", "filename": "c.pdf", "title": "Protein Folding",
+            "abstract": "We study molecular structures and chemical interactions in proteins.",
+        },
+    ]
+    monkeypatch.setattr(research.paper_store, "_all_metadata", lambda: papers_data)
+
+    related = client.post(
+        "/api/research/comparison-relevance",
+        json={"paper_ids": ["paper-a", "paper-b"]},
+    )
+    unrelated = client.post(
+        "/api/research/comparison-relevance",
+        json={"paper_ids": ["paper-a", "paper-c"]},
+    )
+
+    assert related.status_code == 200
+    assert related.json()["all_related"] is True
+    assert len(related.json()["pairs"][0]["shared_keywords"]) >= 2
+    assert unrelated.status_code == 200
+    assert unrelated.json()["all_related"] is False
+    assert unrelated.json()["pairs"][0]["similarity"] < 0.1
