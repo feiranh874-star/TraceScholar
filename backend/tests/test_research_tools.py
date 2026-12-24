@@ -42,8 +42,8 @@ def upload(client,title,texts,scanned=False):
 
 def test_frequent_terms_returns_repeated_terms_and_page_locations(client):
     paper = upload(client, 'Semantic Alignment', [
-        'Semantic alignment learns semantic representations from paired image text data. '
-        'The alignment method improves retrieval by comparing image and text representations.'
+        'Semantic alignment (SA) learns semantic representations from paired image text data. '
+        'The semantic alignment (SA) method improves retrieval by comparing image and text representations.'
     ])
 
     response = client.get(f"/api/papers/{paper['paper_id']}/frequent-terms")
@@ -51,8 +51,24 @@ def test_frequent_terms_returns_repeated_terms_and_page_locations(client):
     assert response.status_code == 200
     payload = response.json()
     assert payload['terms']
-    assert any(item['term'] == 'semantic' and item['frequency'] >= 2 for item in payload['terms'])
+    assert any(item['term'] == 'SA' and item['label'].startswith('semantic alignment') for item in payload['terms'])
     assert all(item['pages'] == [1] for item in payload['terms'])
+
+
+def test_frequent_terms_prefers_paper_defined_acronyms(client):
+    paper = upload(client, 'Sign Language', [
+        'We study isolated/continuous sign language recognition (ISLR/CSLR), '
+        'gloss-free sign language translation (GF-SLT), and sign language retrieval (SL-RT). '
+        'The SLU task connects ISLR/CSLR with GF-SLT and SL-RT.'
+    ])
+
+    payload = client.get(f"/api/papers/{paper['paper_id']}/frequent-terms").json()
+    labels = [item['label'] for item in payload['terms']]
+
+    assert any('ISLR/CSLR' in label and 'sign language recognition' in label for label in labels)
+    assert any('GF-SLT' in label and 'sign language translation' in label for label in labels)
+    assert any('SL-RT' in label and 'sign language retrieval' in label for label in labels)
+    assert any(item['term'] == 'SLU' for item in payload['terms'])
 
 
 def test_term_explanation_separates_article_and_other_paper_evidence(client, monkeypatch):

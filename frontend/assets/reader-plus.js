@@ -391,24 +391,25 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'reader-term-choice';
-        button.textContent = item.term + ' · ' + item.frequency + ' 次';
+        button.textContent = (item.label || item.term) + ' · ' + item.frequency + ' 次';
         button.title = '出现页码：' + item.pages.join('、');
-        button.onclick = () => explainFrequentTerm(item.term, button);
+        button.onclick = () => explainFrequentTerm(item, button);
         choices.append(button);
       }
       if (!data.terms?.length) choices.textContent = '暂未找到重复出现的候选术语。';
     } catch (error) { status.textContent = error.message; }
   }
-  async function explainFrequentTerm(term, button) {
+  async function explainFrequentTerm(item, button) {
+    const term = item.term, label = item.label || term;
     const output = el('termExplanation');
     output.textContent = '正在核对“' + term + '”的本文语境和其他论文用法…';
     document.querySelectorAll('.reader-term-choice').forEach(item => item.classList.toggle('is-selected', item === button));
     try {
-      const response = await fetch('/api/papers/' + paperId + '/term-explanation', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({term})});
+      const response = await fetch('/api/papers/' + paperId + '/term-explanation', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({term, query:item.query || term, label})});
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || '术语解析失败');
       output.replaceChildren();
-      const heading = document.createElement('h3'); heading.textContent = term + ' · 本文与学术用法'; output.append(heading);
+      const heading = document.createElement('h3'); heading.textContent = label + ' · 本文与学术用法'; output.append(heading);
       if (data.answer?.answer) { const answer = document.createElement('p'); answer.textContent = data.answer.answer; output.append(answer); }
       if (!data.answer?.answer) {
         const modelNotice = document.createElement('p'); modelNotice.className = 'reader-term-source';
