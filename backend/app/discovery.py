@@ -91,6 +91,63 @@ def _clean_summary_translation(value: str) -> str:
     fenced = re.fullmatch(r'(?is)```(?:text|markdown)?\s*(.*?)\s*```', cleaned)
     return fenced.group(1).strip() if fenced else cleaned
 
+
+_CCF_A_CONFERENCE_PATTERNS = (
+    r'\bAAAI\b|Association for the Advancement of Artificial Intelligence',
+    r'\bIJCAI\b|International Joint Conference on Artificial Intelligence',
+    r'\b(?:NeurIPS|NIPS)\b|Neural Information Processing Systems',
+    r'\bICML\b|International Conference on Machine Learning',
+    r'\bACL\b|Annual Meeting of the Association for Computational Linguistics',
+    r'\bCVPR\b|Conference on Computer Vision and Pattern Recognition',
+    r'\bICCV\b|International Conference on Computer Vision',
+    r'\bECCV\b|European Conference on Computer Vision',
+    r'\bSIGIR\b|Conference on Research and Development in Information Retrieval',
+    r'\bKDD\b|Knowledge Discovery and Data Mining',
+    r'\bWWW\b|The Web Conference|World Wide Web Conference',
+    r'\bSIGMOD\b|International Conference on Management of Data',
+    r'\bVLDB\b|Very Large Data Bases',
+    r'\bSOSP\b|Symposium on Operating Systems Principles',
+    r'\bOSDI\b|Operating Systems Design and Implementation',
+    r'\bPLDI\b|Programming Language Design and Implementation',
+    r'\bICSE\b|International Conference on Software Engineering',
+    r'\bFSE\b|Foundations of Software Engineering',
+    r'\bCHI\b|Conference on Human Factors in Computing Systems',
+    r'\bSIGCOMM\b|Conference on Applications, Technologies, Architectures, and Protocols for Computer Communication',
+    r'\bCCS\b|ACM Conference on Computer and Communications Security',
+    r'\bUSENIX Security\b|USENIX Security Symposium',
+    r'\bNDSS\b|Network and Distributed System Security Symposium',
+)
+_CCF_A_JOURNAL_PATTERNS = (
+    r'\bTPAMI\b|IEEE Transactions on Pattern Analysis and Machine Intelligence',
+    r'\bIJCV\b|International Journal of Computer Vision',
+    r'\bJMLR\b|Journal of Machine Learning Research',
+    r'\bJAIR\b|Journal of Artificial Intelligence Research',
+    r'\bTACL\b|Transactions of the Association for Computational Linguistics',
+    r'\bTKDE\b|IEEE Transactions on Knowledge and Data Engineering',
+    r'\bTOIS\b|ACM Transactions on Information Systems',
+    r'\bTNNLS\b|IEEE Transactions on Neural Networks and Learning Systems',
+    r'\bJACM\b|Journal of the ACM',
+    r'\bTOPLAS\b|ACM Transactions on Programming Languages and Systems',
+    r'\bTOG\b|ACM Transactions on Graphics',
+)
+
+
+def top_venue_badge(venue: str) -> dict | None:
+    """Mark a CCF-A venue clue from publication metadata, never from the title.
+
+    An arXiv journal reference is only a bibliographic clue. The badge must not
+    imply that the preprint itself has passed peer review or was accepted.
+    """
+    if not venue:
+        return None
+    for pattern in _CCF_A_CONFERENCE_PATTERNS:
+        if re.search(pattern, venue, re.I):
+            return {'label': 'CCF-A 顶会线索', 'kind': 'conference'}
+    for pattern in _CCF_A_JOURNAL_PATTERNS:
+        if re.search(pattern, venue, re.I):
+            return {'label': 'CCF-A 顶刊线索', 'kind': 'journal'}
+    return None
+
 def _title_words(title: str) -> list[str]:
     # Quoted operators/punctuation never become part of the arXiv query language.
     stopwords={'a','an','the','is','are','all','you','of','for','to','and','in','on','with','from','by',
@@ -134,10 +191,11 @@ def _query_arxiv(params: dict) -> list[dict]:
         if '/api/errors' in entry.findtext('a:id','',ns):
             raise HTTPException(502,'论文搜索接口未能处理题名查询，请稍后重试或缩短题名。')
         if not ARXIV_ID.fullmatch(identifier): continue
+        journal_ref = ' '.join(entry.findtext('{http://arxiv.org/schemas/atom}journal_ref','',ns).split())[:500]
         items.append({'arxiv_id':identifier,'title':' '.join(entry.findtext('a:title','',ns).split()),
                       'authors':[a.findtext('a:name','',ns) for a in entry.findall('a:author',ns)],
                       'summary':' '.join(entry.findtext('a:summary','',ns).split())[:1600],
-                      'journal_ref':' '.join(entry.findtext('{http://arxiv.org/schemas/atom}journal_ref','',ns).split())[:500],
+                      'journal_ref':journal_ref,'venue_badge':top_venue_badge(journal_ref),
                       'published':entry.findtext('a:published','',ns)[:10],
                       'url':'https://arxiv.org/abs/'+identifier,'pdf_url':'https://arxiv.org/pdf/'+identifier})
     if entries and not items:
@@ -288,6 +346,8 @@ def research_search(body: ResearchSearchRequest, request: Request):
         notice=str(error.detail)
 
     other=_crossref_search(terms)
+    for item in other:
+        item['venue_badge'] = top_venue_badge(item.get('venue', ''))
     return {'instruction':body.instruction,'search_terms':terms,'arxiv_items':arxiv,'other_items':other,
             'notice':notice}
 

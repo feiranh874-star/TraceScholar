@@ -6,10 +6,11 @@
 .discover-heading{flex:1;min-width:0}
 .discover-heading-line{display:flex;align-items:baseline;gap:10px;min-width:0}
 .discover-heading-line p{margin:0;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.discover-summary-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
-.discover-summary-row .discover-summary{margin:0}
-.summary-translate-button{flex:none;min-width:56px;padding:7px 10px;font-size:12px}
+.discover-card .discover-summary{margin:10px 0 12px}
+.discover-date{display:inline-flex;align-items:center;min-height:21px;padding:1px 7px;border-radius:999px;background:#eef3eb;color:#314d3c;font-size:12px;font-weight:700;letter-spacing:.01em;vertical-align:baseline}
+.discover-venue-badge{display:inline-flex;align-items:center;min-height:20px;margin-left:5px;padding:2px 9px;border:1px solid #f2c48d;border-radius:999px;background:#fff0d9;color:#8a4b12;font-size:11px;font-weight:700;line-height:1.25;white-space:nowrap;vertical-align:middle}
+.summary-translate-button{flex:none;min-width:56px;padding:8px 12px;font-size:12px}
 .summary-translate-status{display:block;margin:5px 0;color:var(--muted);font-size:12px}
 .discover-batch-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:9px;background:#edf3ec;color:#4a5c50;font-size:12px}
 .discover-batch-controls button{font-size:12px;padding:7px 12px}
-@media(max-width:600px){.discover-heading-line{display:block}.discover-heading-line p{margin-top:3px;white-space:normal}.discover-summary-row{grid-template-columns:1fr}.summary-translate-button{justify-self:start}}
+@media(max-width:600px){.discover-heading-line{display:block}.discover-heading-line p{margin-top:3px;white-space:normal}.discover-actions .summary-translate-button{margin-left:auto}}

@@ -56,17 +56,20 @@
     const disabled = state.loading ? ' disabled' : '';
     const status = state.loading ? '<span class="summary-translate-status">正在翻译摘要…</span>' :
       state.error ? '<span class="summary-translate-status">' + esc(state.error) + '</span>' : '';
+    const published = paper.published || '';
+    const venueBadge = paper.venue_badge?.label ?
+      '<span class="discover-venue-badge" title="根据 arXiv 出版信息线索匹配到 CCF-A 目录。预印本本身不代表已正式录用，请核对出版状态。">' + esc(paper.venue_badge.label) + '</span>' : '';
     return '<article class="discover-card">' +
       '<h3>' + esc(paper.title) + '</h3>' +
       '<p class="discover-meta">' + esc((paper.authors || []).slice(0, 5).join('、')) +
-      ((paper.authors || []).length > 5 ? ' 等' : '') + ' · ' + esc(paper.published || '年份待核对') +
-      ' · arXiv:' + esc(paper.arxiv_id) + '</p>' +
-      '<div class="discover-summary-row"><p class="discover-summary">' + esc(summary || '暂无摘要') + '</p>' +
-      '<button type="button" class="secondary-button summary-translate-button" data-summary-translate="' + index + '"' + disabled + '>' + label + '</button></div>' +
+      ((paper.authors || []).length > 5 ? ' 等' : '') + ' · <time class="discover-date"' + (published ? ' datetime="' + esc(published) + '"' : '') + '>' +
+      esc(published || '日期待核对') + '</time> · arXiv:' + esc(paper.arxiv_id) + (venueBadge ? ' ' + venueBadge : '') + '</p>' +
+      '<p class="discover-summary">' + esc(summary || '暂无摘要') + '</p>' +
       status +
       (paper.journal_ref ? '<p class="discover-meta">出版信息线索：' + esc(paper.journal_ref) + '</p>' : '') +
       '<div class="discover-actions"><a href="' + esc(paper.url) + '" target="_blank" rel="noopener">查看 arXiv 摘要 ↗</a>' +
-      '<button class="primary-button" data-import="' + index + '">下载并导入</button></div>' +
+      '<button class="primary-button" data-import="' + index + '">下载并导入</button>' +
+      '<button type="button" class="secondary-button summary-translate-button" data-summary-translate="' + index + '"' + disabled + '>' + label + '</button></div>' +
       '<p class="import-status" data-status="' + index + '"></p></article>';
   }
 
@@ -89,8 +92,12 @@
     for (const paper of other) {
       const link = /^https:\/\//i.test(paper.url || '') ?
         '<a href="' + esc(paper.url) + '" target="_blank" rel="noopener">打开出版信息 ↗</a>' : '';
+      const venueBadge = paper.venue_badge?.label ?
+        '<span class="discover-venue-badge" title="根据出版信息线索匹配到 CCF-A 目录，具体收录状态请以正式记录为准。">' + esc(paper.venue_badge.label) + '</span>' : '';
+      const published = String(paper.year || '');
       html += '<article class="discover-card"><h3>' + esc(paper.title) + '</h3><p class="discover-meta">' +
-        esc((paper.authors || []).join('、')) + ' · ' + esc(paper.year || '年份待核对') + '</p><p>' +
+        esc((paper.authors || []).join('、')) + ' · <time class="discover-date"' + (published ? ' datetime="' + esc(published) + '"' : '') + '>' +
+        esc(published || '年份待核对') + '</time> ' + venueBadge + '</p><p>' +
         esc(paper.venue || '出版物信息缺失') + (paper.publisher ? ' · ' + esc(paper.publisher) : '') +
         (paper.doi ? ' · DOI ' + esc(paper.doi) : '') + '</p>' + link + '</article>';
     }

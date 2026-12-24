@@ -388,6 +388,17 @@ def test_discovery_summary_translation_removes_model_wrapper(client, monkeypatch
     assert response.json()['translation'] == '摘要译文'
 
 
+def test_discovery_marks_ccf_a_publication_clue_from_journal_reference():
+    from app.discovery import top_venue_badge
+    assert top_venue_badge("Proceedings of the 2023 Conference on Computer Vision and Pattern Recognition") == {
+        'label': 'CCF-A 顶会线索', 'kind': 'conference'
+    }
+    assert top_venue_badge('Journal of Machine Learning Research, 2024') == {
+        'label': 'CCF-A 顶刊线索', 'kind': 'journal'
+    }
+    assert top_venue_badge("ACM International Conference on Information and Knowledge Management (CIKM '23)") is None
+
+
 def test_reference_discovery_shows_crossref_publication_when_no_arxiv_match(client, monkeypatch):
     monkeypatch.setattr(discovery, '_query_arxiv', lambda params: [])
     monkeypatch.setattr(discovery, '_crossref_search', lambda query: [{

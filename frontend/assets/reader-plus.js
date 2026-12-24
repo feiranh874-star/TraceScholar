@@ -48,20 +48,24 @@
     const target = Array.from(el('readerReferenceItems').children).find(c => c.dataset.label === label);
     (target || el('readerReferences')).scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
-  function placePopover(button) {
-    const r = button.getBoundingClientRect(), w = Math.min(380, innerWidth - 24);
-    popover.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left)) + 'px';
-    popover.style.top = Math.max(12, Math.min(innerHeight - 220, r.bottom + 7)) + 'px';
+  function placePopover() {
+    popover.style.left = '50%';
+    popover.style.top = '50%';
+    popover.style.transform = 'translate(-50%, -50%)';
   }
   function hidePopoverSoon() {
     clearTimeout(hideTimer);
-    if (lookupBusy) return;
+    if (lookupBusy || dragState) return;
     hideTimer = setTimeout(() => { popover.hidden = true; }, 420);
   }
   function popoverTitle(text) {
-    const n = document.createElement('h3');
+    let n = popover.querySelector('.citation-popover-title');
+    if (!n) {
+      n = document.createElement('h3');
+      n.className = 'citation-popover-title';
+      popover.querySelector('.citation-popover-header')?.prepend(n);
+    }
     n.textContent = text || '未能可靠提取论文题名';
-    popover.append(n);
   }
   function popoverText(text, cls) {
     if (!text) return;
@@ -71,12 +75,16 @@
     popover.append(p);
   }
   function addCloseButton() {
+    const header = document.createElement('div');
+    header.className = 'citation-popover-header';
+    header.setAttribute('aria-label', '拖动引用信息窗口');
     const close = document.createElement('button');
     close.type = 'button';
     close.textContent = '关闭';
     close.className = 'citation-close';
     close.onclick = () => { popover.hidden = true; };
-    popover.append(close);
+    header.append(close);
+    popover.prepend(header);
   }
   async function importArxiv(item, select, button, status) {
     button.disabled = true;
@@ -161,7 +169,7 @@
         for (const place of (info.suggested_places || []).slice(0, 3)) popoverText('可尝试：' + place, 'citation-meta');
         popoverText('若检索不到，可能是引用文字或 OCR 有误，不能据此认定论文不存在。', 'citation-status');
       }
-      placePopover(button);
+      placePopover();
     } catch (error) {
       if (requestId === lookupRequest) {
         popover.replaceChildren();
@@ -180,7 +188,7 @@
     clearTimeout(hideTimer);
     popover.replaceChildren();
     popover.hidden = false;
-    placePopover(button);
+    placePopover();
     const reference = references.find(r => r.label === label);
     const hint = reference?.lookup || {};
     addCloseButton();
