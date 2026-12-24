@@ -94,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_api_route('/notes', lambda: FileResponse(FRONTEND_DIR/'notes.html'), include_in_schema=False)
     application.add_api_route('/workbench', lambda: FileResponse(FRONTEND_DIR/'workbench.html'), include_in_schema=False)
     application.add_api_route('/discover', lambda: FileResponse(FRONTEND_DIR/'discover.html'), include_in_schema=False)
+    application.add_api_route('/compare', lambda: FileResponse(FRONTEND_DIR/'compare.html'), include_in_schema=False)
     return application
 
 

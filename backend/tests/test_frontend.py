@@ -65,3 +65,16 @@ def test_reader_has_dedicated_refreshable_page_and_assets():
     assert client.get('/assets/reader.css').status_code == 200
     assert 'paperDrawer' not in client.get('/').text
     assert client.get('/reader/not-a-uuid').status_code == 422
+
+
+def test_guided_paper_comparison_has_a_dedicated_sidebar_page_and_api():
+    page = client.get('/compare')
+    tools_nav = client.get('/assets/tools-nav.js')
+    api = client.get('/openapi.json').json()
+
+    assert page.status_code == 200
+    assert '论文对比分析' in page.text
+    assert 'dimensionOptions' in page.text
+    assert '证据链路' in page.text
+    assert 'href="/compare"' in tools_nav.text
+    assert '/api/research/comparison-map' in api['paths']

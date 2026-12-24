@@ -14,6 +14,7 @@
 }
 @media(max-width:960px) { .sidebar-collapse-toggle { display:none; } }
 .tools-navigation { margin:0 0 20px; flex:none; }
+.tools-navigation .paper-comparison-link { margin-top:3px; }
 .research-tools-link { text-decoration:none;font-size:14px;font-weight:500; }
 .research-tools-link:focus-visible { outline:2px solid #a4c49d;outline-offset:2px; }
 .tool-catalog-group { margin:22px 0 28px; }

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>论文对比分析 · TraceScholar</title>
+  <link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css?v=38">
+  <link rel="stylesheet" href="/assets/tools-nav.css?v=9">
+  <link rel="stylesheet" href="/assets/compare.css?v=1">
+  <link rel="stylesheet" href="/assets/onboarding.css?v=2">
+  <script src="/assets/tools-nav.js?v=9" defer></script>
+  <script src="/assets/compare.js?v=1" defer></script>
+  <script src="/assets/onboarding.js?v=5" defer></script>
+</head>
+<body class="compare-page">
+  <aside class="sidebar" id="sidebar">
+    <button class="sidebar-collapse-toggle" type="button" data-sidebar-collapse aria-label="收起侧边栏" title="收起侧边栏" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m7-12-4 4 4 4"/></svg></button>
+    <div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M12 9.5h18.5A5.5 5.5 0 0 1 36 15v23H17.5A5.5 5.5 0 0 1 12 32.5v-23Z"/><path d="M18 16h12M18 22h12M18 28h8"/><circle cx="35.5" cy="12.5" r="5.5"/><path d="m39.5 16.5 4 4"/></svg></div><div><strong>TraceScholar</strong><span>可信科研助手</span></div></div>
+    <nav class="primary-nav" aria-label="主导航">
+      <a class="nav-item" href="/"><span class="nav-icon" aria-hidden="true">▦</span>工作台</a>
+      <a class="nav-item" href="/?view=import"><span class="nav-icon" aria-hidden="true">↥</span>导入论文</a>
+      <a class="nav-item" href="/?view=library"><span class="nav-icon" aria-hidden="true">▤</span>论文库</a>
+      <a class="nav-item" href="/?view=research"><span class="nav-icon" aria-hidden="true">⌕</span>证据检索</a>
+    </nav>
+    <div class="nav-section-label">科研应用</div>
+    <div data-tools-navigation></div>
+    <div class="nav-section-label">效率工具</div>
+    <a class="nav-item" href="/notes"><span class="nav-icon" aria-hidden="true">✎</span>研究笔记</a>
+    <a class="nav-item" href="/discover"><span class="nav-icon" aria-hidden="true">⌕</span>论文发现</a>
+    <div class="sidebar-footer"><a class="developer-link" href="/docs" target="_blank" rel="noreferrer">开发者接口文档 <span>↗</span></a></div>
+  </aside>
+
+  <main class="compare-main">
+    <header class="compare-heading">
+      <button class="mobile-menu" id="compareMobileMenu" type="button" aria-label="打开导航" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div><span class="section-kicker">TRACE SCHOLAR · EVIDENCE COMPARISON</span><h1>论文对比分析</h1><p>选几篇论文和对比角度，系统会先找各自的原文证据，再整理共同点与差异。</p></div>
+    </header>
+    <section class="compare-card">
+      <div class="compare-card-heading"><div><span class="compare-step">01</span><div><h2>选择论文</h2><p>至少 2 篇，最多 5 篇。先选论文，比较维度不需要自己编问题。</p></div></div><span id="selectionCount" class="compare-count">已选 0 篇</span></div>
+      <label class="compare-search"><span class="sr-only">搜索论文</span><input id="paperSearch" type="search" placeholder="搜索题名、文件名或备注"></label>
+      <div id="paperList" class="compare-paper-list" aria-live="polite"><p class="compare-loading">正在读取论文库…</p></div>
+      <p id="paperError" class="compare-error" role="alert" hidden></p>
+    </section>
+
+    <section class="compare-card">
+      <div class="compare-card-heading"><div><span class="compare-step">02</span><div><h2>选择对比角度</h2><p>默认选中常用维度。可取消不关心的项目。</p></div></div><button id="resetDimensions" class="text-button" type="button">恢复推荐项</button></div>
+      <div class="compare-dimensions" id="dimensionOptions">
+        <label class="dimension-option"><input type="checkbox" value="problem" checked><span class="dimension-icon">?</span><strong>研究问题与目标</strong><small>想解决什么问题，目标是什么</small></label>
+        <label class="dimension-option"><input type="checkbox" value="method" checked><span class="dimension-icon">↗</span><strong>方法与技术路线</strong><small>核心方法、组成部分和执行步骤</small></label>
+        <label class="dimension-option"><input type="checkbox" value="experiment" checked><span class="dimension-icon">▦</span><strong>数据与实验设置</strong><small>数据集、基线和评测条件</small></label>
+        <label class="dimension-option"><input type="checkbox" value="results" checked><span class="dimension-icon">↗</span><strong>主要结果与适用条件</strong><small>论文实际报告了什么结果</small></label>
+        <label class="dimension-option"><input type="checkbox" value="limitations" checked><span class="dimension-icon">…</span><strong>局限与未来工作</strong><small>作者提到的限制和后续方向</small></label>
+      </div>
+      <p id="dimensionError" class="compare-error" role="alert" hidden></p>
+      <div class="compare-run-row"><p>原文证据检索不调用生成模型。文字对比总结会调用已配置的文本模型，可能产生接口费用。</p><button id="runComparison" class="primary-button" type="button" disabled>开始对比分析</button></div>
+    </section>
+
+    <section id="comparisonResults" class="compare-results" hidden aria-live="polite">
+      <div class="results-heading"><div><span class="section-kicker">EVIDENCE MAP</span><h2>多维证据图</h2><p>每个维度按论文检索到的原文段落数量展示。</p></div><span id="mapStatus" role="status"></span></div>
+      <article class="compare-card map-card"><div id="radarChart" class="radar-chart"></div><p id="mapNotice" class="map-notice"></p><div id="coverageTable" class="coverage-table"></div></article>
+      <article class="compare-card summary-card"><div class="compare-card-heading"><div><span class="compare-step">03</span><div><h2>共同点与差异</h2><p>总结按你选定的维度生成，引用编号可以打开对应的论文原页。</p></div></div></div><div id="summaryResult" class="summary-result"><p class="compare-loading">正在按各维度核对证据并生成对比总结…</p></div></article>
+      <article class="compare-card evidence-card"><div class="compare-card-heading"><div><span class="compare-step">04</span><div><h2>证据链路</h2><p>按维度查看每篇论文命中的原文片段，必要时打开页码核对。</p></div></div></div><div id="evidenceResults"></div></article>
+    </section>
+  </main>
+</body>
+</html>

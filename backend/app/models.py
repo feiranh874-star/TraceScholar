@@ -100,6 +100,31 @@ class ComparisonRequest(BaseModel):
         return value
 
 
+class ComparisonMapRequest(BaseModel):
+    """Local evidence map for a guided multi-paper comparison."""
+
+    paper_ids: list[str] = Field(min_length=2, max_length=5)
+    dimension_ids: list[Literal[
+        "problem", "method", "experiment", "results", "limitations"
+    ]] = Field(default_factory=lambda: [
+        "problem", "method", "experiment", "results", "limitations"
+    ], min_length=1, max_length=5)
+
+    @field_validator("paper_ids")
+    @classmethod
+    def paper_ids_must_be_unique(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("paper_ids must be unique")
+        return value
+
+    @field_validator("dimension_ids")
+    @classmethod
+    def dimension_ids_must_be_unique(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("comparison dimensions must be unique")
+        return value
+
+
 class RetrievalEvidenceRecord(EvidenceRecord):
     paper_title: str | None = None
     filename: str

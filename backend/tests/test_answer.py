@@ -585,8 +585,8 @@ def test_comparison_prompt_limits_answer_to_requested_scope():
     messages = build_grounded_messages("Compare the methods only.", [], answer_mode="comparison")
     prompt = messages[0]["content"]
     assert "Answer only the comparison dimensions explicitly requested" in prompt
-    assert "under 350 Chinese characters or 180 English words" in prompt
-    assert "Do not add unrelated results, background, or a general conclusion" in prompt
+    assert "under 650 Chinese characters or 300 English words" in prompt
+    assert "Do not add unrelated background or unsupported conclusions" in prompt
 
 
 @pytest.mark.parametrize("paper_count", [6, 30])
@@ -617,3 +617,38 @@ def test_large_comparison_allocates_room_for_every_paper(monkeypatch, paper_coun
 
 def test_answer_endpoint_is_in_openapi(client):
     assert "/api/research/answer" in client.get("/openapi.json").json()["paths"]
+
+
+def test_comparison_map_collects_each_selected_dimension_for_each_paper(client, monkeypatch):
+    first = upload(client, "Method A", "This method uses a two-stage image and text training procedure.")
+    second = upload(client, "Method B", "This method evaluates a language model with few-shot benchmarks.")
+    calls = []
+
+    def fake_search(question, *, paper_ids, limit, relax_query_coverage):
+        paper_id = paper_ids[0]
+        calls.append((question, paper_id, limit, relax_query_coverage))
+        item = RetrievalEvidenceRecord(
+            evidence_id=f"{paper_id}:chunk",
+            text=f"Evidence for {paper_id}",
+            source=SourceReference(paper_id=paper_id, work_id=paper_id, page_start=1, page_end=1),
+            filename="paper.pdf",
+        )
+        return [item], 1
+
+    monkeypatch.setattr(research, "search_evidence", fake_search)
+    response = client.post(
+        "/api/research/comparison-map",
+        json={
+            "paper_ids": [first["paper_id"], second["paper_id"]],
+            "dimension_ids": ["problem", "method"],
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(calls) == 4
+    assert {call[1] for call in calls} == {first["paper_id"], second["paper_id"]}
+    assert all(call[2:] == (3, True) for call in calls)
+    assert [dimension["label"] for dimension in payload["dimensions"]] == ["研究问题与目标", "方法与技术路线"]
+    assert all(entry["count"] == 1 for dimension in payload["dimensions"] for entry in dimension["papers"])
+    assert "不代表论文质量" in payload["notice"]

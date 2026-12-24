@@ -12,6 +12,7 @@ from app.models import (
     AnswerCitationRecord,
     AnswerResponse,
     ComparisonRequest,
+    ComparisonMapRequest,
     LibraryMentionRequest,
     RetrievalEvidenceRecord,
     RetrievalRequest,
@@ -22,6 +23,29 @@ from app.retrieval import search_evidence
 
 
 router = APIRouter(prefix="/api/research", tags=["research"])
+
+COMPARISON_DIMENSIONS = {
+    "problem": {
+        "label": "研究问题与目标",
+        "query": "research question problem motivation objective aim goal contribution hypothesis",
+    },
+    "method": {
+        "label": "方法与技术路线",
+        "query": "proposed method approach architecture algorithm mechanism pipeline model",
+    },
+    "experiment": {
+        "label": "数据与实验设置",
+        "query": "dataset benchmark experimental setup training evaluation baseline implementation",
+    },
+    "results": {
+        "label": "主要结果与适用条件",
+        "query": "main results findings performance metric accuracy score evaluation results",
+    },
+    "limitations": {
+        "label": "局限与未来工作",
+        "query": "limitations future work further research shortcomings discussion conclusion",
+    },
+}
 
 
 INTENT_MARKERS = {
@@ -494,3 +518,52 @@ def compare_papers(request: ComparisonRequest, http_request: Request) -> AgentRe
         route="grounded_answer",
         steps=steps,
     )
+
+
+@router.post("/comparison-map")
+def comparison_map(request: ComparisonMapRequest) -> dict:
+    """Retrieve bounded evidence independently for each paper and selected dimension."""
+
+    metadata_by_id = {
+        item["paper_id"]: item
+        for item in paper_store._all_metadata()
+    }
+    if any(paper_id not in metadata_by_id for paper_id in request.paper_ids):
+        raise HTTPException(status_code=404, detail="所选论文不存在，请刷新论文库后重试。")
+
+    papers = [
+        {
+            "paper_id": paper_id,
+            "title": metadata_by_id[paper_id].get("title") or metadata_by_id[paper_id]["filename"],
+            "filename": metadata_by_id[paper_id]["filename"],
+            "version_label": metadata_by_id[paper_id].get("version_label"),
+        }
+        for paper_id in request.paper_ids
+    ]
+    dimensions = []
+    for dimension_id in request.dimension_ids:
+        definition = COMPARISON_DIMENSIONS[dimension_id]
+        entries = []
+        for paper in papers:
+            evidence, _ = search_evidence(
+                definition["query"],
+                paper_ids=[paper["paper_id"]],
+                limit=3,
+                relax_query_coverage=True,
+            )
+            entries.append({
+                "paper_id": paper["paper_id"],
+                "count": len(evidence),
+                "evidence": [item.model_dump() for item in evidence],
+            })
+        dimensions.append({
+            "id": dimension_id,
+            "label": definition["label"],
+            "papers": entries,
+        })
+    return {
+        "papers": papers,
+        "dimensions": dimensions,
+        "max_evidence_per_paper": 3,
+        "notice": "覆盖度表示本地检索到的相关原文段落数，不代表论文质量或研究方向相关性评分。所有判断需回到原文核对。",
+    }
