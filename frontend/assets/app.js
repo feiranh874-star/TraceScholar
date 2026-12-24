@@ -246,6 +246,7 @@
     if (view === "research") renderResearchScope();
     window.scrollTo({ top: 0, behavior: "instant" });
     document.querySelector(".content")?.scrollTo({ top: 0, behavior: "smooth" });
+    document.documentElement.classList.remove("app-route-pending");
   }
 
   function openMobileNavigation() {
@@ -1182,6 +1183,7 @@
       navigateTo(Object.hasOwn(viewLabels, initialView) ? initialView : "overview");
       await Promise.all([checkHealth(), loadPapers()]);
     } catch (_error) {
+      document.documentElement.classList.remove("app-route-pending");
       elements.recentPapers.innerHTML = '<div class="inline-empty is-error"><strong>论文资料加载失败</strong><span>请刷新页面后重试。</span></div>';
       setApiState("is-offline", "页面初始化失败", "请刷新页面后重试");
     }

@@ -14,3 +14,15 @@
 .discover-batch-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:9px;background:#edf3ec;color:#4a5c50;font-size:12px}
 .discover-batch-controls button{font-size:12px;padding:7px 12px}
 @media(max-width:600px){.discover-heading-line{display:block}.discover-heading-line p{margin-top:3px;white-space:normal}.discover-actions .summary-translate-button{margin-left:auto}}
+
+/* Use the same persistent navigation shell as the paper library. */
+.discover-header,.discover-main{margin-left:var(--sidebar-width)}
+.discover-page.sidebar-is-collapsed .discover-header,.discover-page.sidebar-is-collapsed .discover-main{margin-left:64px}
+@media(max-width:960px){
+  .discover-page .discover-sidebar{position:static;inset:auto;width:100%;max-height:none;min-height:0;transform:none;flex-direction:row;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;padding:8px 12px;box-shadow:none}
+  .discover-page .discover-sidebar .brand,.discover-page .discover-sidebar .nav-section-label,.discover-page .discover-sidebar [data-tools-navigation],.discover-page .discover-sidebar>a.nav-item{display:none}
+  .discover-page .discover-sidebar .sidebar-collapse-toggle{display:none}
+  .discover-page .discover-sidebar .primary-nav{display:flex;flex-direction:row;gap:4px;margin:0;white-space:nowrap}
+  .discover-page .discover-sidebar .nav-item{min-height:36px;padding:7px 9px;font-size:12px}
+  .discover-header,.discover-main,.discover-page.sidebar-is-collapsed .discover-header,.discover-page.sidebar-is-collapsed .discover-main{margin-left:0}
+}

@@ -42,6 +42,8 @@ a.external-paper-button:hover { background:#dcebdd;border-color:#a9c6ac;color:#3
   .has-tool-sidebar .tool-workspace-sidebar { position:static;width:auto;transform:none;max-height:none;padding:18px 20px;box-shadow:none; }
   .has-tool-sidebar .tool-workspace-sidebar .brand,.has-tool-sidebar .tool-workspace-sidebar .primary-nav,.has-tool-sidebar .tool-workspace-sidebar .nav-section-label { display:none; }
   .has-tool-sidebar .tools-navigation { margin:0; }
+  .has-tool-sidebar .tool-workspace-sidebar { display:flex;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden; }
+  .has-tool-sidebar .tool-workspace-sidebar>a.nav-item { flex:none;white-space:nowrap; }
   .has-tool-sidebar .workspace-header,.has-tool-sidebar .workspace-main { margin-left:0; }
 }
 @media(max-width:600px) { .tool-catalog-grid { grid-template-columns:minmax(0,1fr); }.is-focused-tool .tool-panel { padding:20px; } }

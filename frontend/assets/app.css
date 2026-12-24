@@ -116,6 +116,9 @@ select:focus-visible,
   display: none !important;
 }
 
+/* Keep the default dashboard out of the first paint for direct tool links. */
+html.app-route-pending body { visibility: hidden; }
+
 .app-shell {
   min-height: 100vh;
 }

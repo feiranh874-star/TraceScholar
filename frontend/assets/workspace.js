@@ -74,6 +74,6 @@
   el('searchTitle').oninput=()=>{el('searchTitleError').hidden=true;el('searchTitle').removeAttribute('aria-invalid');};
   el('workspacePaperSearch').oninput=()=>{for(const label of el('paperChoices').querySelectorAll('label')){const p=papers.find(p=>p.paper_id===label.querySelector('input').value);label.hidden=!window.TracePaperUI.matches(p,el('workspacePaperSearch').value);}};el('activePaper').onchange=updatePaper;el('activePage').onchange=updateLinks;el('reloadLibrary').onclick=()=>library().catch(e=>el('workspaceStatus').textContent=e.message);
   window.TraceTranslation.mount({request,papers:()=>papers,selected});
-  window.TraceTools.applyWorkspace();
+  window.TraceTools.applyWorkspace();document.documentElement.classList.remove("app-route-pending");
   addEventListener('pagehide',()=>{clearTimeout(poll);window.TraceTranslation.stop();});el('activePage').value=params.get('page')||1;library().then(()=>{const target=document.querySelector('[data-tab="'+(params.get('tab')||'layout').replace(/[^a-z]/g,'')+'"]');if(target)activateTab(target.dataset.tab);if(params.get('analyze')==='1')el('analyzePage').click();}).catch(e=>el('workspaceStatus').textContent=e.message);
 })();
