@@ -51,7 +51,9 @@
     loadedPage = null;
     const target = el('pageFiguresResult'), visionHost = node('div'), output = node('div');
     target.replaceChildren(visionHost, output); window.TraceVision.mount(visionHost, paperId, number);
-    output.textContent = '正在提取第 ' + number + ' 页图表…'; el('reloadPageFigures').disabled = true;
+    output.textContent = '正在提取第 ' + number + ' 页图表…';
+    const reloadButton = el('reloadPageFigures');
+    if (reloadButton) reloadButton.disabled = true;
     el('figuresHeading').textContent = '本页表格与图片 · 第 ' + number + ' 页';
     try {
       const response = await fetch('/api/papers/' + paperId + '/analysis/' + number, {cache:'no-store'});
@@ -73,12 +75,19 @@
       } else if (error.status === 429) output.textContent = '另一个页面正在解析图表，请稍后点“重新识别本页图表”。';
       else output.textContent = error.message;
     }
-    finally { if (ticket === generation) { pendingPage = null; el('reloadPageFigures').disabled = false; } }
+    finally {
+      if (ticket === generation) {
+        pendingPage = null;
+        if (reloadButton) reloadButton.disabled = false;
+      }
+    }
   }
   el('showPageFigures').onclick = () => {
+    window.TraceReaderTools?.activate('figures');
     el('pageFiguresPanel').hidden = false; analyze(); el('pageFiguresPanel').scrollIntoView({behavior:'smooth', block:'start'});
   };
-  el('reloadPageFigures').onclick = () => analyze(true);
+  const reloadPageFigures = el('reloadPageFigures');
+  if (reloadPageFigures) reloadPageFigures.onclick = () => analyze(true);
   const observer = new MutationObserver(() => { if (!el('pageFiguresPanel').hidden) analyze(); });
   observer.observe(el('readerPageLabel'), {childList:true, subtree:true, characterData:true});
   if (new URLSearchParams(location.search).get('figures') === '1') el('showPageFigures').click();

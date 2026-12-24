@@ -22,7 +22,7 @@
 .reader-header-toggle-icon { font-size:13px; line-height:1; }
 .reader-source { flex-shrink: 0; text-decoration: none; font-size: 12px; min-height: 34px; padding:0 11px; }
 .reader-notes-button { cursor:pointer; background:var(--primary-pale); border:1px solid var(--line); color:var(--primary-strong); }
-.reader-main { width: min(100%, 1640px); margin: auto; padding: 14px clamp(16px, 3vw, 40px) 40px; }
+.reader-main { width:100%; max-width:none; box-sizing:border-box; margin:0; padding:12px clamp(12px, 1.5vw, 24px) 18px; }
 .reader-layout { --reader-pane-height: clamp(520px, calc(100dvh - 210px), 1100px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 22px; align-items: start; margin-bottom:22px; }
 .reader-document, .reader-text-panel, .reader-ocr, .reader-info { min-width: 0; border: 1px solid var(--line); border-radius: 15px; background: white; box-shadow: var(--shadow-sm); }
 .reader-info { margin-bottom: 12px; padding: 10px 16px; }
@@ -65,7 +65,7 @@
 .reader-ocr progress { display: block; width: 100%; height: 8px; margin-top: 14px; accent-color: var(--primary); }
 .reader-ocr .reader-hint { margin-bottom: 0; white-space: pre-wrap; }
 .reader-notice { padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; border: 1px solid #f0d499; background: var(--warning-soft); color: #8b5a18; font-size: 13px; }
-@media(max-width: 1050px) {
+@media(max-width: 900px) {
   .reader-layout { grid-template-columns: minmax(0, 1fr); }
   .reader-document { height:auto; }
   .reader-canvas { height:clamp(420px, calc(100dvh - 210px), 1100px); }
@@ -159,4 +159,69 @@
   .reader-embedded .reader-heading h1 { font-size:13px; }
   .reader-embedded .reader-heading p { white-space:normal; }
   .reader-embedded .reader-layout { --reader-pane-height:calc(100dvh - 58px); }
+}
+
+/* Full-screen reader with a switchable auxiliary panel. */
+.reader-layout {
+  --reader-paper-fr:68fr;
+  --reader-tools-fr:32fr;
+  grid-template-columns:minmax(0,var(--reader-paper-fr)) minmax(300px,var(--reader-tools-fr));
+  height:calc(100dvh - 108px);
+  min-height:560px;
+  margin-bottom:0;
+  gap:12px;
+  align-items:stretch;
+}
+.reader-document { height:100%; }
+.reader-tools-panel { display:flex; flex-direction:column; height:100%; padding:0; overflow:hidden; }
+.reader-tools-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex:none; padding:14px 18px 10px; border-bottom:1px solid var(--line); }
+.reader-tools-heading h2 { margin:3px 0 0; font-size:17px; }
+.reader-tools-page { color:var(--muted); font-size:11px; white-space:nowrap; }
+.reader-tool-tabs { display:flex; flex:none; gap:2px; overflow-x:auto; padding:0 12px; border-bottom:1px solid var(--line); scrollbar-width:thin; }
+.reader-tool-tabs button { position:relative; flex:0 0 auto; padding:11px 10px 10px; border:0; background:transparent; color:var(--muted); font:inherit; font-size:12px; white-space:nowrap; cursor:pointer; }
+.reader-tool-tabs button::after { content:''; position:absolute; left:10px; right:10px; bottom:-1px; height:3px; border-radius:3px 3px 0 0; background:transparent; }
+.reader-tool-tabs button:hover { color:var(--primary-strong); }
+.reader-tool-tabs button[aria-selected="true"] { color:var(--primary-strong); font-weight:650; }
+.reader-tool-tabs button[aria-selected="true"]::after { background:var(--primary); }
+.reader-tools-content { min-height:0; flex:1; overflow:auto; padding:16px 18px 24px; }
+.reader-tool-panel { min-width:0; }
+.reader-tool-panel[hidden] { display:none !important; }
+.reader-tool-panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.reader-tool-panel-heading h2 { margin:0; font-size:18px; }
+.reader-tool-panel-heading .reader-hint { margin:5px 0 0; }
+.reader-tool-panel-heading button { flex:none; white-space:nowrap; }
+.reader-figure-actions { display:flex; flex-wrap:wrap; gap:8px; flex:none; }
+.reader-section-field { margin-bottom:18px; }
+.reader-tool-panel .reader-text-heading { margin-top:0; }
+.reader-tool-panel .reader-page-text { max-height:none; min-height:180px; margin-bottom:0; }
+.reader-tool-panel > .reader-info { margin:0; padding:0; border:0; border-radius:0; box-shadow:none; background:transparent; }
+.reader-tool-panel .reader-translation-heading { margin-bottom:14px; }
+.reader-tool-panel .reader-translation-actions { margin-top:14px; }
+.reader-tool-panel .reader-figures { padding:0; }
+.reader-tool-panel .reader-figures .reader-figure-card { padding:16px; margin:16px 0; }
+.reader-tool-panel #readerReferences { margin-top:18px; }
+.reader-tool-panel #readerReferences > summary { padding:10px 0; border-top:1px solid var(--line); }
+.reader-tool-status { display:block; margin-top:8px; color:var(--muted); font-size:12px; line-height:1.6; }
+.reader-current-references { display:grid; gap:10px; }
+.reader-current-reference { padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-soft); }
+.reader-current-reference p { margin:0; font-size:12px; line-height:1.7; overflow-wrap:anywhere; }
+.reader-reference-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.reader-reference-actions button { min-height:32px; padding:6px 9px; font-size:11px; }
+.reader-split-control { display:flex; align-items:center; gap:6px; flex:none; color:var(--muted); font-size:11px; white-space:nowrap; }
+.reader-split-control input { width:78px; accent-color:var(--primary); }
+.reader-split-control span { min-width:36px; color:var(--ink-soft); }
+.reader-embedded .reader-split-control { display:none; }
+.reader-embedded .reader-layout { height:calc(100dvh - 62px); min-height:0; }
+@media(max-width:900px) {
+  .reader-layout { grid-template-columns:1fr; height:auto; min-height:0; }
+  .reader-document { height:clamp(420px,calc(100dvh - 180px),850px); }
+  .reader-tools-panel { height:auto; min-height:520px; }
+}
+@media(max-width:600px) {
+  .reader-main { padding-inline:8px; }
+  .reader-tools-content { padding:14px 12px 20px; }
+  .reader-tools-heading { padding-inline:14px; }
+  .reader-tool-tabs { padding-inline:8px; }
+  .reader-tool-tabs button { padding-inline:8px; }
+  .reader-bilingual { grid-template-columns:1fr; }
 }

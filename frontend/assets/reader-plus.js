@@ -3,7 +3,7 @@
   const el = id => document.getElementById(id);
   const paperId = location.pathname.split('/').filter(Boolean)[1];
   const entryPage = Number(new URLSearchParams(location.search).get('page')) || 1;
-  let references = [], returnPage = entryPage, loadId = 0, hoverTimer, hideTimer, lookupBusy = false, lookupRequest = 0;
+  let references = [], returnPage = entryPage, loadId = 0, hoverTimer, hideTimer, lookupBusy = false, lookupRequest = 0, currentPdfCitationLabels = [];
   const cache = new Map(), popover = el('citationPopover');
 
   async function request(url) {
@@ -240,13 +240,47 @@
     frag.append(document.createTextNode(text.slice(offset)));
     root.replaceChildren(frag);
   }
+  function currentCitationLabels() {
+    const text = el('pageText').textContent || '';
+    if (!text || text.startsWith('正在')) return [];
+    const labels = new Set(currentPdfCitationLabels), pattern = /\[(\d{1,4}(?:\s*[,，–-]\s*\d{1,4})*)\]/g;
+    let match;
+    while ((match = pattern.exec(text))) for (const number of match[1].match(/\d+/g) || []) labels.add(number);
+    return [...labels];
+  }
+  function renderCurrentPageReferences() {
+    const container = el('currentPageReferenceItems'), status = el('currentPageCitationStatus');
+    if (!container || !status) return;
+    container.replaceChildren();
+    const labels = currentCitationLabels(), items = labels.map(label => references.find(ref => ref.label === label)).filter(Boolean);
+    if (!items.length) {
+      status.textContent = '本页暂未检测到可对应的编号引用。扫描页请先完成 OCR。';
+      return;
+    }
+    status.textContent = '本页检测到 '+items.length+' 条引用';
+    for (const ref of items) {
+      const card = document.createElement('article'), text = document.createElement('p'), actions = document.createElement('div');
+      card.className = 'reader-current-reference';
+      text.textContent = '[' + ref.label + '] ' + ref.text;
+      actions.className = 'reader-reference-actions';
+      const lookup = document.createElement('button');
+      lookup.type = 'button'; lookup.textContent = '查询并获取 arXiv'; lookup.className = 'primary-button';
+      lookup.onclick = () => { returnPage = currentPage(); showCitation(lookup,ref.label,true); };
+      const original = document.createElement('button');
+      original.type = 'button'; original.textContent = '查看参考文献原文';
+      original.onclick = () => { returnPage = currentPage(); gotoPage(ref.page); };
+      actions.append(lookup,original); card.append(text,actions); container.append(card);
+    }
+  }
   async function decoratePdfCitations(page) {
     const layer = el('citationLayer');
     layer.replaceChildren();
+    currentPdfCitationLabels = [];
     const id = ++loadId;
     try {
       const result = await request('/api/papers/' + paperId + '/citation-boxes/' + page);
       if (page !== currentPage() || id !== loadId) return;
+      currentPdfCitationLabels = (result.items || []).map(item => String(item.label));
       for (const item of result.items || []) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -263,6 +297,7 @@
         button.onclick = () => { returnPage = currentPage(); showCitation(button, item.label, true); };
         layer.append(button);
       }
+      renderCurrentPageReferences();
     } catch {
       layer.replaceChildren();
     }
@@ -303,6 +338,7 @@
     el('originalPdfLink').href = '/api/papers/' + paperId + '/source.pdf#page=' + page;
     el('sourceHighlights').replaceChildren();
     decoratePdfCitations(page);
+    renderCurrentPageReferences();
     if (page === entryPage && q.get('highlight')) locateQuote(q.get('highlight'));
     const box = (q.get('bbox') || '').split(',').map(Number);
     if (page === entryPage && box.length === 4 && !box.some(v => !Number.isFinite(v))) {
@@ -348,6 +384,7 @@
   const textObserver = new MutationObserver(() => {
     textObserver.disconnect();
     decorateCitations();
+    renderCurrentPageReferences();
     if (!references.length && !el('pageText').textContent.startsWith('正在')) loadReferences();
     textObserver.observe(el('pageText'), { childList: true });
   });
@@ -371,6 +408,7 @@
       }
       if (!references.length) el('readerReferenceItems').textContent = '未抽取到编号条目；可使用章节导航查看 References 原文。';
       decorateCitations();
+      renderCurrentPageReferences();
     }).catch(error => { el('readerReferenceItems').textContent = error.message; });
   }
   loadReferences();

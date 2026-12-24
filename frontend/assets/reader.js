@@ -5,6 +5,35 @@
   const params = new URLSearchParams(location.search);
   const state = {paper:null,page:1,request:0,poll:null,fit:false,zoom:100,text:'',translating:false,ocrPage:null,translationVersion:0,translationMode:'page',translationJob:null,translationPoll:null};
 
+  const toolIds = {text:'readerToolText',overview:'readerToolOverview',translation:'readerToolTranslation',citations:'readerToolCitations',figures:'readerToolFigures',code:'readerToolCode'};
+  function activateReaderTool(name) {
+    const active = toolIds[name] ? name : 'text';
+    for (const button of document.querySelectorAll('[data-reader-tool]')) {
+      const selected = button.dataset.readerTool === active;
+      button.setAttribute('aria-selected',String(selected));
+      button.tabIndex = selected ? 0 : -1;
+    }
+    for (const [key,id] of Object.entries(toolIds)) {
+      const panel = el(id);
+      if (panel) panel.hidden = key !== active;
+    }
+    const figures = el('pageFiguresPanel');
+    if (figures) figures.hidden = active !== 'figures';
+    return active;
+  }
+  window.TraceReaderTools = { activate: activateReaderTool };
+
+  function setReaderSplit(value, persist = true) {
+    const input = el('readerSplit'), layout = el('readerLayout');
+    if (!input || !layout) return;
+    const left = Math.max(45,Math.min(78,Math.round(Number(value)||68)));
+    input.value = left;
+    layout.style.setProperty('--reader-paper-fr',left+'fr');
+    layout.style.setProperty('--reader-tools-fr',(100-left)+'fr');
+    el('readerSplitLabel').textContent = left+' / '+(100-left);
+    if (persist) { try { localStorage.setItem('tracescholar-reader-split',String(left)); } catch {} }
+  }
+
   async function request(url, options) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), url.endsWith('/translate') ? 120000 : 20000);
@@ -83,6 +112,7 @@
     state.page=page;state.ocrPage=null;state.text='';state.translationVersion++;state.translationMode='page';
     el('pageNumber').value=page;el('prevPage').disabled=page===1;el('nextPage').disabled=page===state.paper.page_count;
     el('readerPageLabel').textContent='原版页面 · 第 '+page+' 页';
+    if (el('readerToolsPage')) el('readerToolsPage').textContent='第 '+page+' 页';
     el('translationSource').value='';el('translationResult').textContent='正在读取已保存译文…';el('translatePageButton').disabled=true;
     el('translationPageHint').textContent='第 '+page+' 页 / 共 '+state.paper.page_count+' 页（可阅读 1–'+state.paper.page_count+' 页）';
     el('batchTranslateLink').href='/workspace?tool=translation&tab=translation&paper='+paperId+'&page='+page;el('pageText').textContent='正在读取本页文字…';el('translateButton').disabled=true;
@@ -209,11 +239,27 @@
     el('pageNumber').addEventListener('keydown',event=>{if(event.key==='Enter')loadPage(event.target.value);});
     el('sectionSelect').addEventListener('change',event=>{if(event.target.value)loadPage(event.target.value);});
     el('ocrButton').addEventListener('click',startOcr);el('translateButton').addEventListener('click',translateParagraph);
+    const splitInput=el('readerSplit');
+    if(splitInput){
+      let saved=68;try{saved=Number(localStorage.getItem('tracescholar-reader-split'))||68;}catch{}
+      setReaderSplit(saved,false);
+      splitInput.addEventListener('input',event=>setReaderSplit(event.target.value));
+    }
+    const toolButtons=[...document.querySelectorAll('[data-reader-tool]')];
+    toolButtons.forEach((button,index)=>{
+      button.addEventListener('click',()=>activateReaderTool(button.dataset.readerTool));
+      button.addEventListener('keydown',event=>{
+        if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+        event.preventDefault();
+        const next=event.key==='Home'?0:event.key==='End'?toolButtons.length-1:(index+(event.key==='ArrowRight'?1:-1)+toolButtons.length)%toolButtons.length;
+        toolButtons[next].focus();activateReaderTool(toolButtons[next].dataset.readerTool);
+      });
+    });
+    activateReaderTool('text');
     el('pageText').addEventListener('mouseup',()=>{const selection=getSelection();if(selection?.toString().trim()&&el('pageText').contains(selection.anchorNode)&&el('pageText').contains(selection.focusNode)){state.translationVersion++;state.translationMode='paragraph';el('translationSource').value=selection.toString().trim();el('translationResult').textContent='原文已选中，点击“翻译段落”。';}});
     el('translationSource').addEventListener('input',()=>{state.translationVersion++;state.translationMode='paragraph';el('translationResult').textContent='原文已修改，点击“翻译段落”。';});
     el('translationTarget').addEventListener('change',()=>{state.translationMode='page';el('translationSource').value=state.text;refreshSavedTranslation();});
-    el('readerBilingualToggle').onclick=()=>{el('bilingualPanel').scrollIntoView({behavior:'smooth',block:'start'});};
-    el('returnToReader').onclick=()=>{el('readerCanvas').scrollIntoView({behavior:'smooth',block:'center'});};
+    el('returnToReader').onclick=()=>{activateReaderTool('text');el('readerCanvas').scrollIntoView({behavior:'smooth',block:'center'});};
     el('translatePageButton').onclick=()=>translateCurrentPage();
     el('resumePageTranslation').onclick=()=>translateCurrentPage(true);
     el('openResearchNotes').addEventListener('click',()=>{

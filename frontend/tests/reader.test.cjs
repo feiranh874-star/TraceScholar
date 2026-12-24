@@ -88,3 +88,16 @@ test('embedded reader exposes a collapsible compact paper header',()=>{
  assert.match(js,/reader-header-collapsed/);
  assert.match(css,/\.reader-embedded\.reader-header-collapsed \.reader-heading p/);
 });
+
+test('reader keeps the paper full-screen and switches auxiliary tools in one panel',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../assets/reader.css'),'utf8');
+ const js=fs.readFileSync(path.join(__dirname,'../assets/reader.js'),'utf8');
+ assert.match(html,/id="readerSplit"/);
+ assert.match(html,/role="tablist"[^>]*aria-label="辅助功能切换"/);
+ for (const id of ['readerToolText','readerToolOverview','readerToolTranslation','readerToolCitations','readerToolFigures','readerToolCode']) assert.match(html,new RegExp('id="'+id+'"'));
+ assert.match(html,/id="currentPageReferenceItems"/);
+ assert.match(js,/TraceReaderTools = \{ activate: activateReaderTool \}/);
+ assert.match(js,/reader-paper-fr/);
+ assert.match(css,/grid-template-columns:minmax\(0,var\(--reader-paper-fr\)\)/);
+});
