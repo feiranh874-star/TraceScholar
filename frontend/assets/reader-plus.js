@@ -396,7 +396,7 @@
         button.onclick = () => explainFrequentTerm(item, button);
         choices.append(button);
       }
-      if (!data.terms?.length) choices.textContent = '暂未找到重复出现的候选术语。';
+      if (!data.terms?.length) choices.textContent = '暂未找到有明确全称的缩写。';
     } catch (error) { status.textContent = error.message; }
   }
   async function explainFrequentTerm(item, button) {
@@ -412,7 +412,10 @@
       const heading = document.createElement('h3'); heading.textContent = label + ' · 本文与学术用法'; output.append(heading);
       const citations = new Map((data.answer?.citations || []).map(citation => [citation.citation_id, citation]));
       if (data.answer?.answer) {
-        const paragraphs = data.answer.answer.split(/\n+/).map(text => text.trim()).filter(Boolean);
+        const headingText = label + ' · 本文与学术用法';
+        const paragraphs = data.answer.answer.split(/\n+/)
+          .map(text => text.trim())
+          .filter(text => text && !/^#{1,6}\s/.test(text));
         for (const paragraphText of paragraphs) {
           const paragraph = document.createElement('p');
           const segments = paragraphText.split(/(\[E\d+\])/g);

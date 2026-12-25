@@ -23,8 +23,35 @@ EXPANSION_LEADING_WORDS = {
     'new', 'method', 'model', 'module', 'strategy', 'approach', 'afterwards', 'subsequently',
     'then', 'also', 'another', 'various', 'several', 'recent', 'existing', 'based', 'use',
     'used', 'uses', 'call', 'study', 'studies', 'focus', 'focused', 'investigate', 'investigates',
-    'examine', 'consider', 'called',
+    'examine', 'consider', 'called', 'we', 'here', 'our', 'paper', 'work', 'framework', 'termed',
+    'named', 'denoted', 'denotes', 'refer', 'referred', 'known', 'as', 'which', 'that',
 }
+ORGANIZATION_EXPANSION_WORDS = {
+    'university', 'universities', 'college', 'institute', 'institution', 'school', 'department',
+    'faculty', 'laboratory', 'laboratories', 'conference', 'workshop', 'symposium', 'journal',
+    'transactions', 'proceedings', 'association', 'society', 'press', 'publisher', 'city',
+    'country', 'corporation', 'company', 'foundation', 'center', 'centre',
+}
+
+
+def _defined_acronym_expansion(text: str, acronym: str, start: int) -> str | None:
+    context = text[max(0, start - 160):start].replace('\n', ' ')
+    context = re.split(r'[.;:!?,]', context)[-1]
+    words = re.findall(r'[A-Za-z][A-Za-z0-9-]*(?:/[A-Za-z][A-Za-z0-9-]*)*', context)[-12:]
+    while words and words[0].casefold() in EXPANSION_LEADING_WORDS:
+        words.pop(0)
+    if len(words) < 2:
+        return None
+    if any(word.casefold() in ORGANIZATION_EXPANSION_WORDS for word in words):
+        return None
+    if any(word.casefold() == acronym.casefold() for word in words):
+        return None
+    if re.search(r'[-/](?:19|20)\d{2}$', acronym):
+        return None
+    phrase = ' '.join(words).strip()
+    if phrase.casefold() == acronym.casefold():
+        return None
+    return phrase
 
 
 class TermExplanationRequest(BaseModel):
@@ -65,6 +92,9 @@ def frequent_terms(paper_id: uuid.UUID):
         'ALGORITHM', 'APPENDIX', 'COROLLARY', 'EQ', 'EQUATION', 'FIG', 'FIGURE', 'LEMMA',
         'PROOF', 'REFERENCES', 'SECTION', 'TABLE', 'THEOREM', 'II', 'III', 'IV', 'VI', 'VII',
         'VIII', 'IX', 'XI', 'XII',
+        'TRANSLATION', 'GLOSS-FREE', 'SIGN', 'LANGUAGE', 'MULTIMEDIA', 'TRANSACTIONS', 'VOL',
+        'COMPARISON', 'NETWORK', 'SEMANTIC-ENHANCED', 'MODULE', 'DENOTES', 'RESULTS',
+        'SHANGHAI', 'UNIVERSITY', 'IEEE', 'IEEE/CVF', 'UTC', 'LIU', 'ACM',
     }
 
     for page in pages:
@@ -72,17 +102,9 @@ def frequent_terms(paper_id: uuid.UUID):
         text = page.get('text', '')
         for match in defined_pattern.finditer(text):
             acronym = match.group('abbr')
-            left_context = text[max(0, match.start() - 160):match.start()].replace('\n', ' ')
-            left_context = re.split(r'[.;:!?,]', left_context)[-1]
-            context_words = re.findall(
-                r'[A-Za-z][A-Za-z0-9-]*(?:/[A-Za-z][A-Za-z0-9-]*)*', left_context
-            )
-            context_words = context_words[-12:]
-            while context_words and context_words[0].casefold() in EXPANSION_LEADING_WORDS:
-                context_words.pop(0)
-            if not context_words:
+            phrase = _defined_acronym_expansion(text, acronym, match.start())
+            if not phrase:
                 continue
-            phrase = ' '.join(context_words)
             defined_labels[acronym] = f'{phrase} ({acronym})'
             defined_queries[acronym] = f'{acronym} {phrase}'
             defined_pages.setdefault(acronym, set()).add(page_number)
@@ -101,18 +123,20 @@ def frequent_terms(paper_id: uuid.UUID):
                       'kind': '本文定义的缩写', 'frequency': frequency,
                       'pages': sorted(acronym_pages.get(acronym, defined_pages[acronym]))[:8]})
     for acronym, frequency in acronym_counts.most_common():
-        if acronym in defined_labels:
+        if acronym in defined_labels or acronym in excluded_acronyms or frequency < 2:
+            continue
+        if re.search(r'[-/](?:19|20)\d{2}$', acronym):
             continue
         terms.append({'term': acronym, 'label': acronym, 'query': acronym,
-                      'kind': '缩写或专名', 'frequency': frequency,
+                      'kind': '重复出现的缩写', 'frequency': frequency,
                       'pages': sorted(acronym_pages[acronym])[:8]})
-    priority = {'本文定义的缩写': 0, '缩写或专名': 1}
+    priority = {'本文定义的缩写': 0, '重复出现的缩写': 1}
     terms.sort(key=lambda item: (priority[item['kind']], -item['frequency'], item['label']))
     terms = terms[:40]
     return {'paper_id': str(paper_id), 'paper_title': metadata.get('title') or metadata['filename'],
             'terms': terms,
-            'method': '从论文正文中提取大写字母缩写，并记录出现页码。',
-            'notice': '候选项仅显示论文中的大写字母缩写。点击后可查看本文释义与库内其他论文中的用法。'}
+            'method': '优先提取论文中以“全称（大写缩写）”形式明确给出的缩写；其他缩写需在正文重复出现。',
+            'notice': '已过滤常见全大写词、机构和会议名称，单次出现且没有展开全称的内容不会列入。点击缩写可查看本文释义与库内其他论文中的用法。'}
 
 
 @router.post('/{paper_id}/term-explanation')
@@ -138,7 +162,7 @@ def explain_term(paper_id: uuid.UUID, body: TermExplanationRequest, request: Req
             '只围绕这个大写字母缩写及其在本文中的全称、模块关系、作用和实现机制作答，不解释普通单词。'
             '先用一段话说明本文里的全称、组成关系、功能和关键机制，语言精炼，保留与证据一致的细节。'
             '如果提供了其他论文证据，再用一句话概述其用法。没有跨论文证据时，不要补写外部学术共识或重复说明，界面会单独标注库内证据范围。'
-            '避免逐条重复摘录，优先把证据整理成连贯、简短的说明。每项事实都引用证据编号。'
+            '不要在回答正文重复标题，也不要输出 Markdown 标题。避免逐条重复摘录，优先把证据整理成连贯、简短的说明。每项事实都引用证据编号。'
             '不得根据常识补写未被片段支持的全称、机制、效果或学术共识。'
         )
         evidence = [*article_evidence, *academic_evidence]

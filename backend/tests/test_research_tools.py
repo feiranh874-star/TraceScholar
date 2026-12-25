@@ -70,7 +70,8 @@ def test_frequent_terms_prefers_paper_defined_acronyms(client):
     assert 'ISLR/CSLR' in terms and 'isolated/continuous sign language recognition' in terms['ISLR/CSLR']['label']
     assert 'GF-SLT' in terms and 'gloss-free sign language translation' in terms['GF-SLT']['label']
     assert 'SL-RT' in terms and 'sign language retrieval' in terms['SL-RT']['label']
-    assert 'SLU' in terms
+    assert 'SLU' not in terms
+    assert all(item['kind'] == '本文定义的缩写' for item in terms.values())
     assert all(re.fullmatch(r'[A-Z0-9]+(?:[-/][A-Z0-9]+)*', term) for term in terms)
 
 
@@ -85,6 +86,19 @@ def test_frequent_terms_extracts_long_expansion_and_keeps_acronym_only_terms(cli
     assert terms['SEN']['label'] == 'Semantic-Enhanced Network for Gloss-Free Sign Language Translation (SEN)'
     assert terms['LGG']['label'] == 'Local Gaussian-Guided (LGG)'
     assert set(terms) == {'SEN', 'LGG'}
+
+
+def test_frequent_terms_ignores_uppercase_words_organization_names_and_year_labels(client):
+    paper = upload(client, 'Filtered Terms', [
+        'TRANSLATION and NETWORK are ordinary headings. Shanghai University (SHU) and '
+        'Phoenix 2014 (PHOENIX-2014) are not technical abbreviations. '
+        'Local Gaussian-Guided (LGG) aggregates context. CAA improves the method. CAA is repeated.'
+    ])
+
+    terms = {item['term']: item for item in client.get(f"/api/papers/{paper['paper_id']}/frequent-terms").json()['terms']}
+
+    assert set(terms) == {'LGG', 'CAA'}
+    assert terms['CAA']['kind'] == '重复出现的缩写'
 
 
 def test_term_explanation_separates_article_and_other_paper_evidence(client, monkeypatch):
