@@ -381,35 +381,46 @@ def test_literature_review_returns_five_step_sops_relationships_and_collection_s
     for paper in (first, second):
         assert client.patch(f"/api/papers/{paper['paper_id']}/organization", json={'notes': '', 'collection_ids': [folder['id']]}).status_code == 200
 
+    calls = []
     def fake_complete(messages, **kwargs):
-        return json.dumps({
-            'papers': [
-                {'paper_id': first['paper_id'], 'steps': {
-                    'framework': {'explanation': '问题 X 与研究设计。', 'page': 1, 'quote': 'Method A addresses problem X.'},
-                    'evidence_chain': {'explanation': '图 1 展示证据。', 'page': 1, 'quote': 'Figure 1 shows evidence.'},
-                    'methods': {'explanation': '采用方法 A。', 'page': 1, 'quote': 'Method A addresses problem X.'},
-                    'discussion': {'explanation': '讨论数据限制。', 'page': 1, 'quote': 'Discussion notes a data limitation.'},
-                    'defects': {'explanation': '数据存在限制。', 'page': 1, 'quote': 'Discussion notes a data limitation.'},
-                }},
-                {'paper_id': second['paper_id'], 'steps': {
-                    'framework': {'explanation': '方法 B 扩展方法 A。', 'page': 1, 'quote': 'Method B extends Method A.'},
-                    'evidence_chain': {'explanation': '图 2 验证机制。', 'page': 1, 'quote': 'Figure 2 validates the mechanism.'},
-                    'methods': {'explanation': '采用方法 B。', 'page': 1, 'quote': 'Method B extends Method A.'},
-                    'discussion': {'explanation': '作者提到偏倚。', 'page': 1, 'quote': 'Future work notes a bias.'},
-                    'defects': {'explanation': '存在偏倚风险。', 'page': 1, 'quote': 'Future work notes a bias.'},
-                }},
-            ],
-            'relationships': [{'from_paper_id': first['paper_id'], 'to_paper_id': second['paper_id'],
-                               'relation': '方法扩展', 'summary': 'B 延伸 A。',
-                               'branches': [{'path': '方法 B', 'condition': '数据可用', 'limitation': '存在偏倚'}]}],
-            'synthesis': '两篇论文形成从方法 A 到方法 B 的递进关系。',
-        })
+        calls.append((messages, kwargs))
+        system = messages[0]['content']
+        if '跨论文研究脉络整理助手' in system:
+            return json.dumps({
+                'relationships': [{'from_paper_id': first['paper_id'], 'to_paper_id': second['paper_id'],
+                                   'relation': '方法扩展', 'summary': 'B 延伸 A。',
+                                   'branches': [{'path': '方法 B', 'condition': '数据可用', 'limitation': '存在偏倚'}]}],
+                'synthesis': '两篇论文形成从方法 A 到方法 B 的递进关系。',
+            })
+        user = messages[-1]['content']
+        if 'Method A addresses problem X.' in user:
+            steps = {
+                'framework': {'explanation': '问题 X 与研究设计。', 'page': 1, 'quote': 'Method A addresses problem X.'},
+                'evidence_chain': {'explanation': '图 1 展示证据。', 'page': 1, 'quote': 'Figure 1 shows evidence.'},
+                'methods': {'explanation': '采用方法 A。', 'page': 1, 'quote': 'Method A addresses problem X.'},
+                'discussion': {'explanation': '讨论数据限制。', 'page': 1, 'quote': 'Discussion notes a data limitation.'},
+                'defects': {'explanation': '数据存在限制。', 'page': 1, 'quote': 'Discussion notes a data limitation.'},
+            }
+        else:
+            steps = {
+                'framework': {'explanation': '方法 B 扩展方法 A。', 'page': 1, 'quote': 'Method B extends Method A.'},
+                'evidence_chain': {'explanation': '图 2 验证机制。', 'page': 1, 'quote': 'Figure 2 validates the mechanism.'},
+                'methods': {'explanation': '采用方法 B。', 'page': 1, 'quote': 'Method B extends Method A.'},
+                'discussion': {'explanation': '作者提到偏倚。', 'page': 1, 'quote': 'Future work notes a bias.'},
+                'defects': {'explanation': '存在偏倚风险。', 'page': 1, 'quote': 'Future work notes a bias.'},
+            }
+        return json.dumps({'steps': steps})
 
     monkeypatch.setattr(research_extensions, 'complete_messages', fake_complete)
     response = client.post('/api/library/literature-review', json={'collection_id': folder['id'], 'topic': '方法演进'})
 
     assert response.status_code == 200, response.text
     payload = response.json()
+    assert len(calls) == 3
+    assert all(call[1]['max_tokens'] == research_extensions.LITERATURE_REVIEW_PAPER_MAX_TOKENS for call in calls[:2])
+    assert all(not ('Method A addresses problem X.' in call[0][-1]['content'] and
+                    'Method B extends Method A.' in call[0][-1]['content']) for call in calls[:2])
+    assert calls[2][1]['max_tokens'] == research_extensions.LITERATURE_REVIEW_SYNTHESIS_MAX_TOKENS
     assert len(payload['papers']) == 2
     assert set(payload['papers'][0]['steps']) == {'framework', 'evidence_chain', 'methods', 'discussion', 'defects'}
     assert payload['papers'][0]['steps']['evidence_chain']['source']['page'] == 1
@@ -421,6 +432,29 @@ def test_literature_review_rejects_more_than_ten_papers(client):
     ids = [upload(client, text=f'Paper {index} has research evidence. ', name=f'{index}.pdf')['paper_id'] for index in range(11)]
     response = client.post('/api/library/literature-review', json={'paper_ids': ids, 'topic': 'test'})
     assert response.status_code == 422
+
+
+def test_literature_review_single_paper_skips_cross_paper_synthesis(client, monkeypatch):
+    from app import research_extensions
+    paper = upload(client, text='Introduction. Method C addresses problem Y. Figure 3 shows a result. Discussion notes a limitation.', name='c.pdf')
+    calls = []
+    def fake_complete(messages, **kwargs):
+        calls.append(kwargs)
+        return json.dumps({'steps': {
+            'framework': {'explanation': '研究问题 Y。', 'page': 1, 'quote': 'Method C addresses problem Y.'},
+            'evidence_chain': {'explanation': '图 3 展示结果。', 'page': 1, 'quote': 'Figure 3 shows a result.'},
+            'methods': {'explanation': '使用方法 C。', 'page': 1, 'quote': 'Method C addresses problem Y.'},
+            'discussion': {'explanation': '讨论研究限制。', 'page': 1, 'quote': 'Discussion notes a limitation.'},
+            'defects': {'explanation': '论文指出局限。', 'page': 1, 'quote': 'Discussion notes a limitation.'},
+        }})
+    monkeypatch.setattr(research_extensions, 'complete_messages', fake_complete)
+    response = client.post('/api/library/literature-review', json={'paper_ids': [paper['paper_id']], 'topic': 'test'})
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert len(calls) == 1
+    assert payload['relationships'] == []
+    assert '至少选择两篇' in payload['synthesis']
+    assert len(payload['papers'][0]['steps']) == 5
 
 
 def test_research_discovery_falls_back_to_user_terms_when_model_json_is_invalid(client, monkeypatch):

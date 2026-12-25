@@ -12,7 +12,7 @@
     {id:'graph', name:'引用图谱', group:'研究与写作', kind:'home', control:'buildGraph', selection:'multi', description:'勾选论文，查看资料库中的真实引用关系。'},
     {id:'outline', name:'研究提纲与初稿', group:'研究与写作', kind:'home', control:'planOutline', selection:'multi', description:'选择最多 8 篇论文，填写研究想法，整理有来源的提纲和初稿。'},
     {id:'agent', name:'分步研究助手', group:'研究与写作', kind:'workspace', panel:'agent', control:'runAgent', extra:['loadRuns'], selection:'multi', description:'勾选论文并提出问题，让助手分步查资料，查看执行记录与来源。'},
-    {id:'review', name:'五步 SOP 文献综述', group:'研究与写作', kind:'workspace', panel:'review', control:'generateLiteratureReview', selection:'multi', description:'选择最多 10 篇论文或一个收藏夹，按五步 SOP 梳理每篇论文并生成关系树与总结合段。'},
+    {id:'review', name:'五步 SOP 文献综述', group:'研究与写作', kind:'workspace', panel:'review', control:'generateLiteratureReview', selection:'multi', description:'最多选择 10 篇或一个收藏夹。每篇单独生成完整五步 SOP，全部完成后再整理跨论文关系与总结合段。'},
     {id:'claim', name:'研究方向核对', group:'研究与写作', kind:'workspace', panel:'review', control:'collectClaim', selection:'multi', description:'用所选论文的原文证据核对研究方向，查看已有成果和不足。'},
     {id:'diagram', name:'研究架构图', group:'图表与数据', kind:'workspace', panel:'review', control:'buildDiagram', selection:'none', description:'填写方法节点和连线，生成可编辑的研究架构图脚本。'},
     {id:'chart', name:'CSV 图表与图注', group:'图表与数据', kind:'home', control:'buildChart', selection:'none', description:'上传自己的实验 CSV，生成图表、图注与可复现绘图脚本。'},
