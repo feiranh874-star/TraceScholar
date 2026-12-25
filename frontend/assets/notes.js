@@ -125,6 +125,19 @@
     title.focus();
     scheduleSave();
   }
+  async function importNote(payload) {
+    if (!payload || typeof payload.html !== 'string') return;
+    await save();
+    const id = crypto.randomUUID();
+    currentId = id;
+    setEditorActive(true);
+    title.value = String(payload.title || '导入笔记').slice(0, 120);
+    editor.innerHTML = cleanHtml(payload.html);
+    await tx('readwrite', store => store.put({ id, title: title.value, html: editor.innerHTML, updatedAt: Date.now() }));
+    await renderList();
+    updateNoteUrl(id);
+    $('saveState').textContent = '已生成独立笔记';
+  }
   function command(name, value) {
     editor.focus();
     if (name === 'foreColor' || name === 'hiliteColor') document.execCommand('styleWithCSS', false, true);
@@ -361,11 +374,27 @@
       db = await openDb();
       await renderList();
       const records = await tx('readonly', store => store.getAll());
-      const requested = params.get('id');
-      if (requested && records.some(note => note.id === requested)) await openNote(requested);
-      else if (!requested && localStorage.getItem('tracescholar-last-note') && records.some(note => note.id === localStorage.getItem('tracescholar-last-note'))) await openNote(localStorage.getItem('tracescholar-last-note'));
-      else if (records.length) await openNote(records.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
-      else await createNote();
+      const noteImportId = params.get('noteImport');
+      let importedNote = false;
+      if (noteImportId) {
+        const storageKey = 'tracescholar.noteImport.' + noteImportId;
+        const raw = localStorage.getItem(storageKey);
+        localStorage.removeItem(storageKey);
+        if (raw) {
+          try { await importNote(JSON.parse(raw)); importedNote = true; }
+          catch { $('saveState').textContent = '独立笔记生成失败，请返回综述页面重试'; }
+        }
+        const url = new URL(location.href);
+        url.searchParams.delete('noteImport');
+        history.replaceState(null, '', url);
+      }
+      if (!importedNote) {
+        const requested = params.get('id');
+        if (requested && records.some(note => note.id === requested)) await openNote(requested);
+        else if (!requested && localStorage.getItem('tracescholar-last-note') && records.some(note => note.id === localStorage.getItem('tracescholar-last-note'))) await openNote(localStorage.getItem('tracescholar-last-note'));
+        else if (records.length) await openNote(records.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+        else await createNote();
+      }
       const transferId = params.get('overviewImport');
       if (transferId) {
         const storageKey = 'tracescholar.quickOverviewNote.' + transferId;

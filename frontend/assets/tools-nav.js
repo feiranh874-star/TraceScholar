@@ -12,7 +12,7 @@
     {id:'graph', name:'引用图谱', group:'研究与写作', kind:'home', control:'buildGraph', selection:'multi', description:'勾选论文，查看资料库中的真实引用关系。'},
     {id:'outline', name:'研究提纲与初稿', group:'研究与写作', kind:'home', control:'planOutline', selection:'multi', description:'选择最多 8 篇论文，填写研究想法，整理有来源的提纲和初稿。'},
     {id:'agent', name:'分步研究助手', group:'研究与写作', kind:'workspace', panel:'agent', control:'runAgent', extra:['loadRuns'], selection:'multi', description:'勾选论文并提出问题，让助手分步查资料，查看执行记录与来源。'},
-    {id:'review', name:'文献综述与时间线', group:'研究与写作', kind:'workspace', panel:'review', control:'collectReview', selection:'multi', description:'选择论文和研究主题，整理图谱、Future Work 与带引用综述。'},
+    {id:'review', name:'五步 SOP 文献综述', group:'研究与写作', kind:'workspace', panel:'review', control:'generateLiteratureReview', selection:'multi', description:'选择最多 10 篇论文或一个收藏夹，按五步 SOP 梳理每篇论文并生成关系树与总结合段。'},
     {id:'claim', name:'研究方向核对', group:'研究与写作', kind:'workspace', panel:'review', control:'collectClaim', selection:'multi', description:'用所选论文的原文证据核对研究方向，查看已有成果和不足。'},
     {id:'diagram', name:'研究架构图', group:'图表与数据', kind:'workspace', panel:'review', control:'buildDiagram', selection:'none', description:'填写方法节点和连线，生成可编辑的研究架构图脚本。'},
     {id:'chart', name:'CSV 图表与图注', group:'图表与数据', kind:'home', control:'buildChart', selection:'none', description:'上传自己的实验 CSV，生成图表、图注与可复现绘图脚本。'},
@@ -42,7 +42,7 @@
       button.onclick=()=>setCollapsed(!document.body.classList.contains('sidebar-is-collapsed'),true);
     }
 
-    const mobileButtons=Array.from(document.querySelectorAll('[data-sidebar-mobile]'));
+    const mobileButtons=Array.from(typeof document.querySelectorAll==='function'?document.querySelectorAll('[data-sidebar-mobile]'):[]);
     if(!mobileButtons.length)return;
     const sidebar=document.querySelector('.sidebar');
     const closeMobileSidebar=()=>{
@@ -86,7 +86,7 @@
     document.querySelectorAll('[data-tools-catalog]').forEach(host => {
       host.innerHTML=[...new Set(tools.map(t=>t.group))].map(group=>'<section class="tool-catalog-group"><h3>'+group+'</h3><div class="tool-catalog-grid">'+tools.filter(t=>t.group===group).map(t=>'<a class="tool-catalog-card" href="'+href(t)+'" target="_blank" rel="noopener"><strong>'+t.name+'<span aria-hidden="true">↗</span></strong><p>'+esc(t.description)+'</p></a>').join('')+'</div></section>').join('');
     });
-    if(document.querySelector('[data-sidebar-api-state]')) {
+    if(typeof fetch==='function' && document.querySelector('[data-sidebar-api-state]')) {
       fetch('/health',{headers:{Accept:'application/json'}}).then(response=>{
         if(!response.ok)throw new Error('服务未连接');
         return response.json();
@@ -100,7 +100,7 @@
         });
       });
     }
-    if(document.querySelector('[data-sidebar-paper-count]')) {
+    if(typeof fetch==='function' && document.querySelector('[data-sidebar-paper-count]')) {
       fetch('/api/papers?limit=1',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(data=>{
         if(!data)return;
         document.querySelectorAll('[data-sidebar-paper-count]').forEach(count=>{count.textContent=String(data.total??0);});

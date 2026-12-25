@@ -28,6 +28,7 @@ from app.organizer import router as organizer_router
 from app.vision import router as vision_router
 from app.classification import router as classification_router
 from app.workflow_features import router as workflow_router
+from app.accounts import router as accounts_router, page_router as accounts_page_router
 
 
 def health() -> dict[str, str]:
@@ -44,6 +45,12 @@ def frontend_home() -> FileResponse:
     """Serve the local Chinese research workspace."""
 
     return FileResponse(FRONTEND_DIR / "index.html")
+
+
+def frontend_login() -> FileResponse:
+    """Serve the sign-in and registration page."""
+
+    return FileResponse(FRONTEND_DIR / "login.html")
 
 
 def frontend_reader(paper_id: UUID) -> FileResponse:
@@ -84,11 +91,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(discovery_router)
     application.include_router(workflow_router)
     application.include_router(classification_router)
+    application.include_router(accounts_router)
+    application.include_router(accounts_page_router)
     for router in (analysis_router, operations_router, jobs_router, tools_router, extensions_router, tracking_router, organizer_router, vision_router):
         application.include_router(router)
     if ASSETS_DIR.exists():
         application.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="frontend-assets")
     application.add_api_route("/", frontend_home, include_in_schema=False)
+    application.add_api_route("/login", frontend_login, include_in_schema=False)
     application.add_api_route("/reader/{paper_id}", frontend_reader, include_in_schema=False)
     application.add_api_route('/workspace', lambda: FileResponse(FRONTEND_DIR/'workspace.html'), include_in_schema=False)
     application.add_api_route('/notes', lambda: FileResponse(FRONTEND_DIR/'notes.html'), include_in_schema=False)

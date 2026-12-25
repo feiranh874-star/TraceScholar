@@ -1,0 +1,8 @@
+tracescholar.cn {
+	encode zstd gzip
+	reverse_proxy tracescholar:8000
+}
+
+www.tracescholar.cn {
+	redir https://tracescholar.cn{uri} permanent
+}

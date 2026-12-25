@@ -27,6 +27,8 @@ storage/
 uploads/
 indexes/
 logs/
+# Local backups (scripts/backup_prod.sh)
+backups/
 *.sqlite3
 *.db
 

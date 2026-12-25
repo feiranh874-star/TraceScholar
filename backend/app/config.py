@@ -24,6 +24,7 @@ class Settings:
     vision_base_url: str = "https://ark.cn-beijing.volces.com/api/v3"
     vision_model: str = "doubao-seed-2-1-pro-260915"
     vision_timeout_seconds: int = 120
+    registration_code: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -51,6 +52,7 @@ class Settings:
             vision_base_url=os.getenv("VISION_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3").strip(),
             vision_model=os.getenv("VISION_MODEL", "doubao-seed-2-1-pro-260915").strip(),
             vision_timeout_seconds=int(os.getenv("VISION_TIMEOUT_SECONDS", "120")),
+            registration_code=os.getenv("REGISTRATION_CODE", "").strip(),
         )
         settings.validate()
         return settings

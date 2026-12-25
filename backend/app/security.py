@@ -8,13 +8,19 @@ import hashlib
 import secrets
 import time
 from collections import deque
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from starlette.exceptions import HTTPException
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app import accounts
 from app.config import Settings
+
+PUBLIC_AUTH_PATHS = {
+    "/login", "/logout", "/assets/favicon.svg",
+    "/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/auth/me",
+}
 
 
 class DemoGuardMiddleware:
@@ -55,16 +61,37 @@ class DemoGuardMiddleware:
             await self.app(scope, receive, send)
             return
         path = scope.get("path", "")
+        normalized_path = path.rstrip("/") or "/"
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
 
-        # Host health probes contain no user data and do not need credentials.
-        public_health = path == "/health" and scope["method"] in {"GET", "HEAD"}
-        if self.settings.demo_password and not public_health:
-            auth = headers.get(b"authorization", b"").decode("latin-1")
-            if not self._authorized(auth):
+        # Host health probes and the login/logout flow do not need credentials.
+        public_health = normalized_path == "/health" and scope["method"] in {"GET", "HEAD"}
+        public_auth = normalized_path in PUBLIC_AUTH_PATHS
+        cookie_header = headers.get(b"cookie", b"").decode("latin-1")
+        if self.settings.demo_password and not public_health and not public_auth:
+            authorized = bool(accounts.session_username(cookie_header)) or self._authorized(
+                headers.get(b"authorization", b"").decode("latin-1")
+            )
+            if not authorized:
+                accept = headers.get(b"accept", b"").decode("latin-1").lower()
+                wants_html = (
+                    scope["method"] in {"GET", "HEAD"}
+                    and ("text/html" in accept or headers.get(b"sec-fetch-mode") == b"navigate")
+                    and not path.startswith("/api/")
+                    and not path.startswith("/assets/")
+                )
+                if wants_html:
+                    query = scope.get("query_string", b"").decode("latin-1")
+                    target = path + (f"?{query}" if query else "")
+                    location = "/login?next=" + quote(target, safe="")
+                    redirect = RedirectResponse(location, status_code=302)
+                    await redirect(scope, receive, send)
+                    return
                 now = time.monotonic()
                 self._trim(self.failed_login_times, now)
-                if len(self.failed_login_times) >= 60:
+                if accounts.cookie_token(cookie_header):
+                    response = JSONResponse({"detail": "登录已失效，请重新登录。"}, status_code=401)
+                elif len(self.failed_login_times) >= 60:
                     response = JSONResponse(
                         {"detail": "登录尝试过多，请一分钟后重试。"},
                         status_code=429, headers={"Retry-After": "60"},
@@ -72,7 +99,7 @@ class DemoGuardMiddleware:
                 else:
                     self.failed_login_times.append(now)
                     response = JSONResponse(
-                        {"detail": "请输入演示账号和密码。"}, status_code=401,
+                        {"detail": "请先登录。"}, status_code=401,
                         headers={"WWW-Authenticate": 'Basic realm="TraceScholar", charset="UTF-8"'},
                     )
                 await response(scope, receive, send)

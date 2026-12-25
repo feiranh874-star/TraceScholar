@@ -10,10 +10,6 @@
 !backend/app/native/
 !backend/app/native/*.swift
 !frontend/
-!frontend/index.html
-!frontend/reader.html
-!frontend/workspace.html
+!frontend/*.html
 !frontend/assets/
-!frontend/assets/*.css
-!frontend/assets/*.js
-!frontend/assets/*.svg
+!frontend/assets/**

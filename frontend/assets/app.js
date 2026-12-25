@@ -154,7 +154,7 @@
     const value = Array.isArray(detail)
       ? (status === 422 ? "输入内容不符合要求，请检查必填项和字数。" : detail.map(item => typeof item === "string" ? item : item?.msg || "输入有误").join("；"))
       : typeof detail === "object" && detail !== null ? (typeof detail.message === "string" ? detail.message : "请求参数有误，请检查输入。") : String(detail || "");
-    if (status === 401) return "登录已失效，请刷新页面并输入演示账号和密码。";
+    if (status === 401) return "登录已失效，请重新登录。";
     if (status === 429) return "上传过于频繁或服务繁忙，请一分钟后重试。";
     if (status === 507) return "演示资料库已达到容量上限，请联系管理员清理或扩容。";
     if (/not a PDF/i.test(value)) return "所选文件不是有效的 PDF。";
