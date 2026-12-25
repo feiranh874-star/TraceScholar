@@ -110,6 +110,7 @@
     editor.innerHTML = cleanHtml(note.html);
     await renderList();
     updateNoteUrl(id);
+    localStorage.setItem('tracescholar-last-note', id);
   }
   async function createNote() {
     await save();
@@ -169,6 +170,35 @@
     linkSelection = null;
     scheduleSave();
   }
+  async function appendOverviewModule(payload) {
+    if (!payload || typeof payload.topic !== 'string' || typeof payload.explanation !== 'string') return;
+    await save();
+    const section = document.createElement('div');
+    const heading = document.createElement('h3');
+    heading.textContent = payload.topic.slice(0, 60);
+    const paper = document.createElement('p');
+    paper.textContent = '论文：' + String(payload.paperTitle || '当前论文').slice(0, 240);
+    const explanation = document.createElement('p');
+    explanation.textContent = payload.explanation.slice(0, 2400);
+    section.append(heading, paper, explanation);
+    for (const source of (Array.isArray(payload.sources) ? payload.sources : []).slice(0, 8)) {
+      const page = Math.max(1, Math.trunc(Number(source.page) || 1));
+      const quote = document.createElement('blockquote');
+      quote.textContent = '原文依据：' + String(source.quote || '').slice(0, 500);
+      const link = document.createElement('a');
+      link.href = '/reader/' + encodeURIComponent(String(source.paperId || payload.paperId || '')) + '?page=' + page;
+      link.textContent = '核对第 ' + page + ' 页';
+      link.rel = 'noopener noreferrer';
+      section.append(quote, link);
+    }
+    editor.append(section);
+    scheduleSave();
+    $('saveState').textContent = '已将“' + heading.textContent + '”添加到笔记';
+  }
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.data?.type !== 'tracescholar:add-overview-module') return;
+    appendOverviewModule(event.data.payload);
+  });
   async function renderPaperChoices() {
     const term = $('paperSearch').value.trim().toLocaleLowerCase();
     const choices = $('paperChoices');
@@ -333,8 +363,22 @@
       const records = await tx('readonly', store => store.getAll());
       const requested = params.get('id');
       if (requested && records.some(note => note.id === requested)) await openNote(requested);
+      else if (!requested && localStorage.getItem('tracescholar-last-note') && records.some(note => note.id === localStorage.getItem('tracescholar-last-note'))) await openNote(localStorage.getItem('tracescholar-last-note'));
       else if (records.length) await openNote(records.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
       else await createNote();
+      const transferId = params.get('overviewImport');
+      if (transferId) {
+        const storageKey = 'tracescholar.quickOverviewNote.' + transferId;
+        const raw = localStorage.getItem(storageKey);
+        localStorage.removeItem(storageKey);
+        if (raw) {
+          try { await appendOverviewModule(JSON.parse(raw)); }
+          catch { $('saveState').textContent = '模块没有导入成功，请返回论文页重试'; }
+        }
+        const url = new URL(location.href);
+        url.searchParams.delete('overviewImport');
+        history.replaceState(null, '', url);
+      }
     } catch {
       $('saveState').textContent = '浏览器不支持本地笔记存储';
     }

@@ -336,6 +336,41 @@ def test_quick_overview_requires_a_verifiable_verbatim_excerpt(client, monkeypat
     assert response.status_code == 502
 
 
+def test_quick_overview_adds_innovation_and_improvement_modules_and_merges_methods(client, monkeypatch):
+    from app import workflow_features
+    source = (
+        'The Local Gaussian-Guided module aggregates local context around salient points.\n'
+        'The Confidence-Aware Alignment module combines local and global similarity.\n'
+        'Our method improves sign language translation results.\nFuture work will study more languages.'
+    )
+    paper = upload(client, text=source, name='sign-language-translation.pdf')
+    captured = {}
+
+    def fake_complete(messages, **kwargs):
+        captured['prompt'] = messages[0]['content']
+        return json.dumps({'items': [
+            {'topic': '核心方法', 'explanation': 'LGG 聚合局部上下文。', 'page': 1,
+             'quote': 'The Local Gaussian-Guided module aggregates local context around salient points.'},
+            {'topic': '核心方法', 'explanation': 'CAA 结合局部和全局相似度。', 'page': 1,
+             'quote': 'The Confidence-Aware Alignment module combines local and global similarity.'},
+            {'topic': '本文创新点', 'explanation': '方法改善了手语翻译结果。', 'page': 1,
+             'quote': 'Our method improves sign language translation results.'},
+            {'topic': '有待改进之处', 'explanation': '作者提出后续研究更多语言。', 'page': 1,
+             'quote': 'Future work will study more languages.'},
+        ]})
+
+    monkeypatch.setattr(workflow_features, 'complete_messages', fake_complete)
+    response = client.post(f"/api/papers/{paper['paper_id']}/quick-overview", json={})
+
+    assert response.status_code == 200, response.text
+    items = response.json()['items']
+    assert [item['topic'] for item in items] == ['核心方法', '本文创新点', '有待改进之处']
+    assert items[0]['explanation'].startswith('1、LGG')
+    assert '2、CAA' in items[0]['explanation']
+    assert len(items[0]['sources']) == 2
+    assert '本文创新点' in captured['prompt'] and '有待改进之处' in captured['prompt']
+
+
 def test_research_discovery_falls_back_to_user_terms_when_model_json_is_invalid(client, monkeypatch):
     from app import discovery
     monkeypatch.setattr(discovery, 'complete_messages', lambda *a, **k: 'not json')

@@ -366,17 +366,67 @@
       for (const item of data.items || []) {
         const card = document.createElement('article');
         card.className = 'quick-overview-item';
-        const h = document.createElement('strong'), p = document.createElement('p'), quote = document.createElement('blockquote'), b = document.createElement('button');
+        const h = document.createElement('strong'), p = document.createElement('p'), add = document.createElement('button');
         h.textContent = item.topic;
         p.textContent = item.explanation;
-        quote.textContent = '原文依据：' + item.source.quote;
-        b.type = 'button';
-        b.textContent = '核对第 ' + item.source.page + ' 页';
-        b.onclick = () => { gotoPage(item.source.page); el('readerCanvas').scrollIntoView({ behavior: 'smooth' }); };
-        card.append(h, p, quote, b);
+        const sources = (item.sources?.length ? item.sources : [item.source]).filter(Boolean);
+        for (const source of sources) {
+          const quote = document.createElement('blockquote');
+          quote.textContent = '原文依据：' + source.quote;
+          const verify = document.createElement('button');
+          verify.type = 'button';
+          verify.className = 'quick-overview-verify';
+          verify.textContent = '核对第 ' + source.page + ' 页';
+          verify.onclick = () => { gotoPage(source.page); el('readerCanvas').scrollIntoView({ behavior: 'smooth' }); };
+          card.append(quote, verify);
+        }
+        if (!sources.length) {
+          const notice = document.createElement('p');
+          notice.className = 'quick-overview-source-missing';
+          notice.textContent = '本次分析没有找到可核对的原文片段，请结合原文判断。';
+          card.append(notice);
+        }
+        add.type = 'button';
+        add.className = 'quick-overview-add-note';
+        add.textContent = '添加本模块到笔记';
+        add.onclick = () => addOverviewModuleToNotes(item, data.title || el('readerTitle').textContent);
+        card.prepend(h, p);
+        card.append(add);
         results.append(card);
       }
     } catch (error) { status.textContent = error.message; }
+  }
+  function addOverviewModuleToNotes(item, paperTitle) {
+    const payload = {
+      paperId,
+      paperTitle: String(paperTitle || '').slice(0, 240),
+      topic: String(item.topic || '').slice(0, 60),
+      explanation: String(item.explanation || '').slice(0, 2400),
+      sources: (item.sources?.length ? item.sources : [item.source]).filter(Boolean).map(source => ({
+        paperId: String(source.paper_id || paperId),
+        page: Number(source.page) || 1,
+        quote: String(source.quote || '').slice(0, 500),
+      })),
+    };
+    if (window.top !== window.self) {
+      const rightFrame = window.top.document.getElementById('rightFrame');
+      const rightSource = rightFrame?.dataset.current || rightFrame?.getAttribute('src') || '';
+      if (rightFrame?.contentWindow && /\/notes(?:\?|$)/.test(rightSource)) {
+        rightFrame.contentWindow.postMessage({ type: 'tracescholar:add-overview-module', payload }, location.origin);
+        el('quickOverviewStatus').textContent = '已将“' + payload.topic + '”添加到并排笔记。';
+        return;
+      }
+    }
+    const transferId = crypto.randomUUID();
+    localStorage.setItem('tracescholar.quickOverviewNote.' + transferId, JSON.stringify(payload));
+    const target = '/notes?overviewImport=' + encodeURIComponent(transferId);
+    const opened = window.open(target, '_blank');
+    if (!opened) {
+      window.location.assign(target);
+      return;
+    }
+    opened.opener = null;
+    el('quickOverviewStatus').textContent = '已在新页面添加“' + payload.topic + '”模块到笔记。';
   }
   async function loadFrequentTerms() {
     const status = el('termStatus'), choices = el('termChoices');
