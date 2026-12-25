@@ -17,9 +17,7 @@ test('paper selection closes the modal before restoring the caret and inserting 
   const choice = source.slice(source.indexOf('button.onclick = () => {', source.indexOf('async function renderPaperChoices()')),
     source.indexOf('choices.append(button)', source.indexOf('async function renderPaperChoices()')));
   assert.match(insertion, /selection\.addRange\(linkSelection\)/);
-  assert.match(insertion, /insertion\.append\(anchor, trailingSpace\)/);
-  assert.match(insertion, /range\.insertNode\(insertion\)/);
-  assert.match(insertion, /range\.deleteContents\(\)/);
+  assert.match(insertion, /document\.execCommand\('insertHTML', false, anchor\.outerHTML/);
   assert.ok(choice.indexOf("$('paperPicker').close()") < choice.indexOf('appendLink(paper, page)'), 'close modal before editing contenteditable');
   assert.match(insertion, /\/reader\/[' ]?\s*\+\s*encodeURIComponent\(paper\.paper_id\)/);
 });
@@ -27,7 +25,7 @@ test('paper selection closes the modal before restoring the caret and inserting 
 
 test('clicking a saved paper link opens an in-context split workspace and saves first', () => {
   const click = source.slice(source.indexOf("editor.addEventListener('click'"), source.indexOf("title.addEventListener('input'"));
-  assert.match(click, /await save\(\)/);
+  assert.match(click, /await flushSave\(\)/);
   assert.match(click, /mode: 'note-paper'/);
   assert.match(click, /paper: match\[1\]/);
   assert.match(click, /page: String\(page\)/);
@@ -55,7 +53,7 @@ test('reader notes action switches to note-paper mode and the split view has an 
 test('closing or changing the reading layout waits for note autosave', () => {
   const workbench = fs.readFileSync(path.join(__dirname, '../assets/workbench.js'), 'utf8');
   const notes = fs.readFileSync(path.join(__dirname, '../assets/notes.js'), 'utf8');
-  assert.match(notes, /window\.TraceNotes = \{ save \}/);
+  assert.match(notes, /window\.TraceNotes = \{ save: flushSave \}/);
   assert.match(workbench, /async function saveEmbeddedNotes\(\)\{for\(const side of \['left','right'\]\)/);
   assert.match(workbench, /await saveEmbeddedNotes\(\)/);
   assert.match(workbench, /location\.assign\(closeUrl\)/);
@@ -70,4 +68,25 @@ test('deleting a note removes its record without immediately creating a replacem
   assert.match(handler, /setEditorActive\(false\)/);
   assert.doesNotMatch(handler, /await createNote\(\)/);
   assert.match(handler, /不会删除论文库中的 PDF/);
+});
+
+test('selecting or saving an unchanged note does not refresh its modification time', () => {
+  const save = source.slice(source.indexOf('async function save('), source.indexOf('function flushSave('));
+  const open = source.slice(source.indexOf('async function openNote('), source.indexOf('async function createNote('));
+  assert.match(save, /if \(snapshot === savedSnapshot\)[\s\S]*?return false/);
+  assert.match(save, /updatedAt: Date\.now\(\)/);
+  assert.match(open, /await flushSave\(\)/);
+  assert.match(open, /savedSnapshot = contentSnapshot/);
+  assert.doesNotMatch(open, /updatedAt:\s*Date\.now/);
+});
+
+test('notes provide automatic saving, a history-based undo button, and Ctrl/Cmd+S manual-save feedback', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../notes.html'), 'utf8');
+  assert.match(page, /id="undoNote"/);
+  assert.match(page, /id="saveNote"/);
+  assert.match(source, /setTimeout\(\(\) => save\(false\), 650\)/);
+  assert.match(source, /undoStack\.pop\(\)/);
+  assert.match(source, /event\.key\.toLowerCase\(\) === 'z'/);
+  assert.match(source, /event\.ctrlKey \|\| event\.metaKey/);
+  assert.match(source, /flushSave\(true\)/);
 });

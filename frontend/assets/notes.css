@@ -13,3 +13,5 @@
 .notes-heading-line p{margin:0;color:var(--muted);font-size:11px;white-space:nowrap}
 .notes-header #saveState{font-size:12px;white-space:nowrap}
 @media(max-width:600px){.notes-heading-line{display:block}.notes-heading-line p{margin-top:3px}.notes-header #saveState{font-size:11px}}
+
+.notes-toolbar .note-save-button{background:var(--primary-strong);border-color:var(--primary-strong);color:#fff;font-weight:600}.notes-toolbar .note-save-button:hover{background:var(--primary);border-color:var(--primary);color:#fff}

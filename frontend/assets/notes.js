@@ -3,8 +3,10 @@
   const $ = id => document.getElementById(id);
   const dbName = 'tracescholar-notes-v1', storeName = 'notes';
   const params = new URLSearchParams(location.search);
-  let db, currentId = '', saveTimer, paperItems = [], linkSelection = null;
+  let db, currentId = '', saveTimer, paperItems = [], linkSelection = null, savedSnapshot = '', lastEditTarget;
+  let undoStack = [], historySnapshot = '', lastHistoryAt = 0, pendingHistoryBoundary = false;
   const editor = $('noteEditor'), title = $('noteTitle');
+  lastEditTarget = editor;
   if (params.get('embedded') === '1') document.body.classList.add('embedded-notes');
 
   function openDb() {
@@ -54,18 +56,63 @@
     walk(root);
     return root.innerHTML;
   }
-  async function save() {
-    if (!currentId) return;
-    const record = { id: currentId, title: title.value.trim() || '未命名笔记', html: cleanHtml(editor.innerHTML), updatedAt: Date.now() };
+  function contentSnapshot(titleValue = title.value, htmlValue = editor.innerHTML) {
+    return JSON.stringify({ title: String(titleValue || '').trim() || '未命名笔记', html: cleanHtml(htmlValue) });
+  }
+  function currentHistorySnapshot() {
+    return JSON.stringify({ title: String(title.value || ''), html: cleanHtml(editor.innerHTML) });
+  }
+  function resetHistory() {
+    undoStack = [];
+    historySnapshot = currentHistorySnapshot();
+    lastHistoryAt = 0;
+    pendingHistoryBoundary = false;
+  }
+  function captureHistory() {
+    const snapshot = currentHistorySnapshot();
+    if (snapshot === historySnapshot) {
+      pendingHistoryBoundary = false;
+      return;
+    }
+    const now = Date.now();
+    if (pendingHistoryBoundary || !lastHistoryAt || now - lastHistoryAt > 900) {
+      undoStack.push(historySnapshot);
+      if (undoStack.length > 100) undoStack.shift();
+    }
+    historySnapshot = snapshot;
+    lastHistoryAt = now;
+    pendingHistoryBoundary = false;
+  }
+  function savedTime(timestamp = Date.now()) {
+    return new Date(timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  async function save(manual = false) {
+    if (!currentId) return false;
+    const id = currentId;
+    const snapshot = contentSnapshot();
+    if (snapshot === savedSnapshot) {
+      $('saveState').textContent = manual ? '当前内容已保存，没有新的改动' : '内容与已保存版本一致';
+      return false;
+    }
+    const record = { id, title: title.value.trim() || '未命名笔记', html: cleanHtml(editor.innerHTML), updatedAt: Date.now() };
     try {
       await tx('readwrite', store => store.put(record));
-      $('saveState').textContent = '已保存到此浏览器';
+      if (currentId !== id) return true;
+      savedSnapshot = snapshot;
       await renderList();
+      if (contentSnapshot() !== savedSnapshot) scheduleSave();
+      else $('saveState').textContent = (manual ? '已手动保存' : '自动保存完成') + ' · ' + savedTime(record.updatedAt);
+      return true;
     } catch {
       $('saveState').textContent = '保存失败，请检查浏览器存储空间';
+      return false;
     }
   }
-  window.TraceNotes = { save };
+  function flushSave(manual = false) {
+    clearTimeout(saveTimer);
+    return save(manual);
+  }
+  window.TraceNotes = { save: flushSave };
   function setEditorActive(active) {
     $('notesWorkspace').classList.toggle('is-empty', !active);
     title.disabled = !active;
@@ -80,9 +127,10 @@
     history.replaceState(null, '', url);
   }
   function scheduleSave() {
-    $('saveState').textContent = '正在保存…';
+    captureHistory();
+    $('saveState').textContent = '有未保存的改动…';
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(save, 450);
+    saveTimer = setTimeout(() => save(false), 650);
   }
   async function renderList() {
     const records = await tx('readonly', store => store.getAll());
@@ -101,47 +149,81 @@
     }
   }
   async function openNote(id) {
-    await save();
+    await flushSave();
     const note = await tx('readonly', store => store.get(id));
     if (!note) return;
     currentId = id;
     setEditorActive(true);
     title.value = note.title;
     editor.innerHTML = cleanHtml(note.html);
+    lastEditTarget = editor;
+    savedSnapshot = contentSnapshot(note.title, note.html);
+    resetHistory();
     await renderList();
     updateNoteUrl(id);
     localStorage.setItem('tracescholar-last-note', id);
+    $('saveState').textContent = '已保存到此浏览器';
   }
   async function createNote() {
-    await save();
+    await flushSave();
     const id = crypto.randomUUID();
     currentId = id;
     setEditorActive(true);
     title.value = '';
     editor.innerHTML = '';
-    await tx('readwrite', store => store.put({ id, title: '未命名笔记', html: '', updatedAt: Date.now() }));
+    const record = { id, title: '未命名笔记', html: '', updatedAt: Date.now() };
+    await tx('readwrite', store => store.put(record));
+    savedSnapshot = contentSnapshot(record.title, record.html);
+    resetHistory();
     await renderList();
     updateNoteUrl(id);
     title.focus();
-    scheduleSave();
+    $('saveState').textContent = '新笔记已创建 · ' + savedTime(record.updatedAt);
   }
   async function importNote(payload) {
     if (!payload || typeof payload.html !== 'string') return;
-    await save();
+    await flushSave();
     const id = crypto.randomUUID();
     currentId = id;
     setEditorActive(true);
     title.value = String(payload.title || '导入笔记').slice(0, 120);
     editor.innerHTML = cleanHtml(payload.html);
-    await tx('readwrite', store => store.put({ id, title: title.value, html: editor.innerHTML, updatedAt: Date.now() }));
+    const record = { id, title: title.value, html: editor.innerHTML, updatedAt: Date.now() };
+    await tx('readwrite', store => store.put(record));
+    savedSnapshot = contentSnapshot(record.title, record.html);
+    resetHistory();
     await renderList();
     updateNoteUrl(id);
-    $('saveState').textContent = '已生成独立笔记';
+    $('saveState').textContent = '独立笔记已保存 · ' + savedTime(record.updatedAt);
   }
   function command(name, value) {
     editor.focus();
+    pendingHistoryBoundary = true;
     if (name === 'foreColor' || name === 'hiliteColor') document.execCommand('styleWithCSS', false, true);
     document.execCommand(name, false, value);
+    scheduleSave();
+  }
+  function undoLastEdit() {
+    if (!undoStack.length) {
+      $('saveState').textContent = '没有可撤回的编辑操作';
+      return;
+    }
+    const previous = JSON.parse(undoStack.pop());
+    title.value = previous.title;
+    editor.innerHTML = cleanHtml(previous.html);
+    historySnapshot = currentHistorySnapshot();
+    lastHistoryAt = Date.now();
+    pendingHistoryBoundary = false;
+    const target = lastEditTarget || editor;
+    target.focus();
+    if (target === editor) {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
     scheduleSave();
   }
   async function papers() {
@@ -170,22 +252,14 @@
       selection.removeAllRanges();
       selection.addRange(range);
     }
-    const range = selection.getRangeAt(0);
-    range.deleteContents();
-    const trailingSpace = document.createTextNode(' ');
-    const insertion = document.createDocumentFragment();
-    insertion.append(anchor, trailingSpace);
-    range.insertNode(insertion);
-    range.setStartAfter(trailingSpace);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    pendingHistoryBoundary = true;
+    document.execCommand('insertHTML', false, anchor.outerHTML + ' ');
     linkSelection = null;
     scheduleSave();
   }
   async function appendOverviewModule(payload) {
     if (!payload || typeof payload.topic !== 'string' || typeof payload.explanation !== 'string') return;
-    await save();
+    await flushSave();
     const section = document.createElement('div');
     const heading = document.createElement('h3');
     heading.textContent = payload.topic.slice(0, 60);
@@ -204,7 +278,15 @@
       link.rel = 'noopener noreferrer';
       section.append(quote, link);
     }
-    editor.append(section);
+    editor.focus();
+    pendingHistoryBoundary = true;
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.execCommand('insertHTML', false, section.outerHTML);
     scheduleSave();
     $('saveState').textContent = '已将“' + heading.textContent + '”添加到笔记';
   }
@@ -255,6 +337,7 @@
   document.querySelectorAll('[data-command]').forEach(button => button.onclick = () => command(button.dataset.command));
   $('fontSize').onchange = () => {
     editor.focus();
+    pendingHistoryBoundary = true;
     document.execCommand('fontSize', false, '7');
     editor.querySelectorAll('font[size="7"]').forEach(node => {
       node.removeAttribute('size');
@@ -297,10 +380,12 @@
     image.src = data;
     image.alt = '笔记图片';
     editor.focus();
+    pendingHistoryBoundary = true;
     document.execCommand('insertHTML', false, image.outerHTML);
     scheduleSave();
   };
-  editor.addEventListener('input', scheduleSave);
+  editor.addEventListener('input', () => scheduleSave());
+  editor.addEventListener('focus', () => { lastEditTarget = editor; });
   editor.addEventListener('click', async event => {
     const anchor = event.target.closest('a[href^="/reader/"]');
     if (!anchor || !editor.contains(anchor)) return;
@@ -308,21 +393,21 @@
     const match = target.pathname.match(/^\/reader\/([\w-]+)$/);
     if (!match || target.origin !== location.origin) return;
     event.preventDefault();
-    await save();
+    await flushSave();
     const page = Number(target.searchParams.get('page')) || 1;
     const query = new URLSearchParams({ mode: 'note-paper', paper: match[1], page: String(page), note: currentId,
       return: '/notes?id=' + encodeURIComponent(currentId) });
     location.assign('/workbench?' + query);
   });
-  title.addEventListener('input', scheduleSave);
-  editor.addEventListener('blur', () => { clearTimeout(saveTimer); save(); });
-  title.addEventListener('blur', () => { clearTimeout(saveTimer); save(); });
+  title.addEventListener('input', () => scheduleSave());
+  title.addEventListener('focus', () => { lastEditTarget = title; });
   editor.addEventListener('paste', event => {
     const file = [...(event.clipboardData?.items || [])].find(item => item.type.startsWith('image/'))?.getAsFile();
     if (!file) {
       const html = event.clipboardData?.getData('text/html');
       if (html) {
         event.preventDefault();
+        pendingHistoryBoundary = true;
         document.execCommand('insertHTML', false, cleanHtml(html));
         scheduleSave();
       }
@@ -337,23 +422,43 @@
       image.src = reader.result;
       image.alt = '笔记图片';
       editor.focus();
+      pendingHistoryBoundary = true;
       document.execCommand('insertHTML', false, image.outerHTML);
       scheduleSave();
     };
     reader.readAsDataURL(file);
   });
+  $('undoNote').addEventListener('mousedown', event => event.preventDefault());
+  $('saveNote').addEventListener('mousedown', event => event.preventDefault());
+  $('undoNote').onclick = undoLastEdit;
+  $('saveNote').onclick = () => flushSave(true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+  window.addEventListener('pagehide', () => { flushSave(); });
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      flushSave(true);
+      return;
+    }
+    const editingNote = event.target === title || event.target === editor || editor.contains(event.target);
+    if (editingNote && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      undoLastEdit();
+    }
+  });
   $('newNote').onclick = createNote;
-  $('exportPdf').onclick = () => save().then(() => window.print());
+  $('exportPdf').onclick = () => flushSave().then(() => window.print());
   $('deleteNote').onclick = async () => {
     if (!currentId || !confirm('删除这篇笔记及其内容？此操作无法撤销。不会删除论文库中的 PDF。')) return;
     clearTimeout(saveTimer);
     const deletedId = currentId;
-    await save();
     try {
       await tx('readwrite', store => store.delete(deletedId));
       currentId = '';
+      savedSnapshot = '';
       title.value = '';
       editor.innerHTML = '';
+      resetHistory();
       updateNoteUrl('');
       await renderList();
       const records = await tx('readonly', store => store.getAll());
