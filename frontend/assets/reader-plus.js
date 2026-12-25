@@ -391,8 +391,8 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'reader-term-choice';
-        button.textContent = (item.label || item.term) + ' · ' + item.frequency + ' 次';
-        button.title = '出现页码：' + item.pages.join('、');
+        button.textContent = item.term;
+        button.title = '出现 ' + item.frequency + ' 次 · 页码：' + item.pages.join('、');
         button.onclick = () => explainFrequentTerm(item, button);
         choices.append(button);
       }
@@ -410,21 +410,68 @@
       if (!response.ok) throw new Error(data.detail || '术语解析失败');
       output.replaceChildren();
       const heading = document.createElement('h3'); heading.textContent = label + ' · 本文与学术用法'; output.append(heading);
-      if (data.answer?.answer) { const answer = document.createElement('p'); answer.textContent = data.answer.answer; output.append(answer); }
+      const citations = new Map((data.answer?.citations || []).map(citation => [citation.citation_id, citation]));
+      if (data.answer?.answer) {
+        const paragraphs = data.answer.answer.split(/\n+/).map(text => text.trim()).filter(Boolean);
+        for (const paragraphText of paragraphs) {
+          const paragraph = document.createElement('p');
+          const segments = paragraphText.split(/(\[E\d+\])/g);
+          for (const segment of segments) {
+            const citation = citations.get(segment.slice(1, -1));
+            if (segment.startsWith('[E') && citation) {
+              const link = document.createElement('a');
+              link.className = 'reader-term-citation';
+              link.href = '/reader/' + encodeURIComponent(citation.source.paper_id) + '?page=' + citation.source.page_start;
+              link.target = '_blank';
+              link.title = (citation.paper_title || citation.filename) + ' · 第 ' + citation.source.page_start + ' 页';
+              link.textContent = segment;
+              paragraph.append(link);
+            } else {
+              paragraph.append(document.createTextNode(segment));
+            }
+          }
+          output.append(paragraph);
+        }
+      }
       if (!data.answer?.answer) {
         const modelNotice = document.createElement('p'); modelNotice.className = 'reader-term-source';
         modelNotice.textContent = '已找到原文片段。配置文本模型后可生成术语解释。'; output.append(modelNotice);
       }
-      for (const [label, items] of [['本文语境证据',data.paper_evidence],['其他已入库论文的用法',data.academic_evidence]]) {
-        const sectionHeading = document.createElement('h4'); sectionHeading.textContent = label; output.append(sectionHeading);
-        if (!items.length) {
-          const empty = document.createElement('p'); empty.className = 'reader-term-source';
-          empty.textContent = label === '其他已入库论文的用法' ? '资料库中没有找到可引用的跨论文用例。' : '当前论文没有可显示的原文片段。'; output.append(empty);
+      const allEvidence = [...data.paper_evidence, ...data.academic_evidence];
+      const evidenceIds = new Map(allEvidence.map((evidence, index) => [evidence.evidence_id, 'E' + (index + 1)]));
+      if (!data.academic_evidence?.length) {
+        const note = document.createElement('p');
+        note.append(document.createTextNode('库内现有证据均来自该论文'));
+        for (const evidence of data.paper_evidence) {
+          const citationId = evidenceIds.get(evidence.evidence_id);
+          const link = document.createElement('a');
+          link.className = 'reader-term-citation';
+          link.href = '/reader/' + encodeURIComponent(evidence.source.paper_id) + '?page=' + evidence.source.page_start;
+          link.target = '_blank';
+          link.title = (evidence.paper_title || evidence.filename) + ' · 第 ' + evidence.source.page_start + ' 页';
+          link.textContent = ' [' + citationId + ']';
+          note.append(link);
         }
-        for (const item of items.slice(0, 4)) {
-          const quote = document.createElement('blockquote'); quote.textContent = (item.paper_title || item.filename) + ' · ' + item.text; output.append(quote);
-          const link = document.createElement('a'); link.href = '/reader/' + encodeURIComponent(item.source.paper_id) + '?page=' + item.source.page_start; link.target = '_blank'; link.textContent = '查看第 ' + item.source.page_start + ' 页'; output.append(link);
+        note.append(document.createTextNode('；在现有证据中，尚无其他论文使用或讨论 ' + term + ' 的学术用例。'));
+        output.append(note);
+      }
+      if (allEvidence.length) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = '核对原文证据（' + allEvidence.length + ' 条）';
+        details.append(summary);
+        for (const evidence of allEvidence) {
+          const source = document.createElement('blockquote');
+          const citationId = evidenceIds.get(evidence.evidence_id);
+          source.textContent = '[' + citationId + '] ' + (evidence.paper_title || evidence.filename) + ' · ' + evidence.text;
+          details.append(source);
+          const link = document.createElement('a');
+          link.href = '/reader/' + encodeURIComponent(evidence.source.paper_id) + '?page=' + evidence.source.page_start;
+          link.target = '_blank';
+          link.textContent = '查看第 ' + evidence.source.page_start + ' 页';
+          details.append(link);
         }
+        output.append(details);
       }
     } catch (error) { output.textContent = error.message; }
   }

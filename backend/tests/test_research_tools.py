@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import socket
 import ssl
 import subprocess
@@ -52,6 +53,7 @@ def test_frequent_terms_returns_repeated_terms_and_page_locations(client):
     payload = response.json()
     assert payload['terms']
     assert any(item['term'] == 'SA' and item['label'].startswith('semantic alignment') for item in payload['terms'])
+    assert all(re.fullmatch(r'[A-Z0-9]+(?:[-/][A-Z0-9]+)*', item['term']) for item in payload['terms'])
     assert all(item['pages'] == [1] for item in payload['terms'])
 
 
@@ -63,12 +65,26 @@ def test_frequent_terms_prefers_paper_defined_acronyms(client):
     ])
 
     payload = client.get(f"/api/papers/{paper['paper_id']}/frequent-terms").json()
-    labels = [item['label'] for item in payload['terms']]
+    terms = {item['term']: item for item in payload['terms']}
 
-    assert any('ISLR/CSLR' in label and 'sign language recognition' in label for label in labels)
-    assert any('GF-SLT' in label and 'sign language translation' in label for label in labels)
-    assert any('SL-RT' in label and 'sign language retrieval' in label for label in labels)
-    assert any(item['term'] == 'SLU' for item in payload['terms'])
+    assert 'ISLR/CSLR' in terms and 'isolated/continuous sign language recognition' in terms['ISLR/CSLR']['label']
+    assert 'GF-SLT' in terms and 'gloss-free sign language translation' in terms['GF-SLT']['label']
+    assert 'SL-RT' in terms and 'sign language retrieval' in terms['SL-RT']['label']
+    assert 'SLU' in terms
+    assert all(re.fullmatch(r'[A-Z0-9]+(?:[-/][A-Z0-9]+)*', term) for term in terms)
+
+
+def test_frequent_terms_extracts_long_expansion_and_keeps_acronym_only_terms(client):
+    paper = upload(client, 'SEN', [
+        'We introduce the Semantic-Enhanced Network for Gloss-Free Sign Language Translation (SEN). '
+        'Afterwards the Local Gaussian-Guided (LGG) module aggregates salient-point context.'
+    ])
+
+    terms = {item['term']: item for item in client.get(f"/api/papers/{paper['paper_id']}/frequent-terms").json()['terms']}
+
+    assert terms['SEN']['label'] == 'Semantic-Enhanced Network for Gloss-Free Sign Language Translation (SEN)'
+    assert terms['LGG']['label'] == 'Local Gaussian-Guided (LGG)'
+    assert set(terms) == {'SEN', 'LGG'}
 
 
 def test_term_explanation_separates_article_and_other_paper_evidence(client, monkeypatch):
