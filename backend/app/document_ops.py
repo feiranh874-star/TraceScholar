@@ -32,7 +32,7 @@ def edit_metadata(paper_id:uuid.UUID,body:MetadataEdit):
         if str(paper_id) in ocr._ACTIVE or jobs.busy(paper_id): raise HTTPException(409,'论文任务正在运行。')
         metadata.update(title=body.title.strip(),authors=[s.strip() for s in body.authors],author=', '.join(body.authors),abstract=body.abstract,
                         metadata_edited_at=time.time())
-        jobs.atomic(papers._metadata_path(paper_id),metadata)
+        papers._save_metadata(metadata)
     return papers._public_paper(metadata)
 
 @router.post('/papers/{paper_id}/refresh-authors')
@@ -53,12 +53,14 @@ def refresh_authors(paper_id:uuid.UUID):
             authors=extract_authors(text,metadata.get('title'),embedded,document[0])
         if authors:
             metadata.update(authors=authors,author=', '.join(authors))
-            jobs.atomic(papers._metadata_path(paper_id),metadata)
+            papers._save_metadata(metadata)
         return {'paper':papers._public_paper(metadata),'updated':bool(authors),
                 'notice':'已补充作者，请与首页署名核对。' if authors else '未找到可靠的作者行。扫描首页请先完成 OCR，也可以在研究工作区手动编辑作者。'}
 
 @router.get('/library/archives')
 def archives():
+    if papers.library_db.enabled():
+        return {'items': [papers._public_paper(m) for m in papers.library_db.records(archived=True)]}
     return {'items':[papers._public_paper(m) for p in papers._papers_dir().glob('*/metadata.json')
                      if (m:=papers._read_metadata(p)) and m.get('archived')]}
 
@@ -69,7 +71,7 @@ def restore(paper_id:uuid.UUID):
         if not metadata.get('archived'): return papers._public_paper(metadata)
         if papers._find_duplicate(metadata['sha256']): raise HTTPException(409,'库中已有同一文件，无需恢复重复记录。')
         metadata['archived']=False; metadata.pop('replaced_by',None)
-        jobs.atomic(papers._metadata_path(paper_id),metadata)
+        papers._save_metadata(metadata)
     return papers._public_paper(metadata)
 
 class Versions(BaseModel):

@@ -4,6 +4,7 @@ from pathlib import Path
 from uuid import UUID
 from contextlib import asynccontextmanager
 import threading
+import os
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -63,6 +64,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings.validate()
     @asynccontextmanager
     async def lifespan(_app):
+        if os.getenv("TS_POSTGRES") == "1":
+            from app.database import migrate
+            _app.state.schema_version = migrate()
         from app.tracking import start
         stop = threading.Event()
         thread = start(stop)

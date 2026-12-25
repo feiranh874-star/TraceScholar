@@ -1,0 +1,8 @@
+services:
+  tracescholar:
+    environment:
+      TS_LIBRARY_DB: ${TS_LIBRARY_DB:-0}
+    env_file: !override
+      - .env.rehearsal
+    ports: !override
+      - "127.0.0.1:8018:8000"

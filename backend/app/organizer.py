@@ -32,10 +32,14 @@ def _path():
 
 
 def _collections():
+    if papers.library_db.enabled():
+        return papers.library_db.collections()
     return (papers._read_metadata(_path()) or {}).get('items', [])
 
 
 def _save(items):
+    if papers.library_db.enabled():
+        return papers.library_db.save_collections(items)
     jobs.atomic(_path(), {'items': items})
 
 
@@ -102,7 +106,7 @@ def organize_paper(paper_id: uuid.UUID, body: Organization):
         if any(i not in valid_ids for i in ids):
             raise HTTPException(409, '收藏夹已变化，请刷新后重试。')
         metadata.update(notes=body.notes.strip(), collection_ids=ids)
-        jobs.atomic(papers._metadata_path(paper_id), metadata)
+        papers._save_metadata(metadata)
         return papers._public_paper(metadata)
 
 
@@ -116,5 +120,5 @@ def remove_collection_member(collection_id: uuid.UUID, paper_id: uuid.UUID):
             raise HTTPException(409, '论文任务正在运行，请完成后再整理。')
         metadata['collection_ids'] = [i for i in metadata.get('collection_ids', [])
                                       if i != str(collection_id)]
-        jobs.atomic(papers._metadata_path(paper_id), metadata)
+        papers._save_metadata(metadata)
         return papers._public_paper(metadata)

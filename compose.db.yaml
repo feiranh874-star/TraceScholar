@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tracescholar
+      POSTGRES_DB: tracescholar
+      POSTGRES_PASSWORD: ${TS_DB_PASSWORD:?Set TS_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tracescholar", "-d", "tracescholar", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  tracescholar:
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TS_POSTGRES: "1"
+      PGHOST: db
+      PGUSER: tracescholar
+      PGDATABASE: tracescholar
+      PGPASSWORD: ${TS_DB_PASSWORD:?Set TS_DB_PASSWORD}
+volumes:
+  postgres-data:

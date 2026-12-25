@@ -92,7 +92,7 @@ def _reindex(paper_id):
         latest = papers._read_metadata(directory/'metadata.json')
         metadata.update({key: latest[key] for key in ('archived', 'replaced_by') if key in latest})
         _atomic(directory/'structure.json', {'sections': sections, 'chunks': chunks})
-        _atomic(directory/'metadata.json', metadata)
+        papers._save_metadata(metadata)
         if (metadata.get('classification') or {}).get('status') == 'pending_ocr':
             from app.classification import safely_apply
             safely_apply(metadata, pages_)

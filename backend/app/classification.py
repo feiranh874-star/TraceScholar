@@ -120,7 +120,7 @@ def apply(metadata, pages):
         result['categories'] = assigned
         organizer._save(items)
         metadata.update(collection_ids=ids, classification=result)
-        jobs.atomic(papers._metadata_path(metadata['paper_id']), metadata)
+        papers._save_metadata(metadata)
     return metadata
 
 def safely_apply(metadata, pages):

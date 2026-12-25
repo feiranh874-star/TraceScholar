@@ -23,6 +23,8 @@ from app.models import PageRecord, PaperMetadataRecord, SourceIdentifiers, Versi
 from app.processing import build_chunks, derive_work_id, extract_document_metadata, extract_sections
 
 
+from app import library_db
+
 router = APIRouter(prefix="/api/papers", tags=["papers"])
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _configured_data_dir = Path(os.getenv("STORAGE_DIR", "data"))
@@ -54,6 +56,9 @@ def _safe_filename(filename: str | None) -> str:
 
 
 def _read_metadata(path: Path) -> dict[str, Any] | None:
+    if (library_db.enabled() and path.name == "metadata.json"
+            and path.parent.parent == DATA_DIR / "papers" and not path.parent.name.startswith(".")):
+        return next(iter(library_db.records(path.parent.name)), None)
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -61,6 +66,8 @@ def _read_metadata(path: Path) -> dict[str, Any] | None:
 
 
 def _find_duplicate(sha256: str) -> dict[str, Any] | None:
+    if library_db.enabled():
+        return next((m for m in _all_metadata() if m.get("sha256") == sha256), None)
     for paper_dir in _papers_dir().iterdir():
         if not paper_dir.is_dir() or paper_dir.name.startswith("."):
             continue
@@ -72,6 +79,8 @@ def _find_duplicate(sha256: str) -> dict[str, Any] | None:
 
 
 def _all_metadata() -> list[dict[str, Any]]:
+    if library_db.enabled():
+        return library_db.records()
     papers: list[dict[str, Any]] = []
     for metadata_path in _papers_dir().glob("*/metadata.json"):
         if metadata_path.parent.name.startswith("."):
@@ -178,6 +187,13 @@ def _public_paper(metadata: dict[str, Any], *, duplicate: bool = False) -> dict[
 
 def _metadata_path(paper_id: uuid.UUID) -> Path:
     return _papers_dir() / str(paper_id) / "metadata.json"
+
+
+def _save_metadata(metadata):
+    if library_db.enabled():
+        return library_db.save(metadata)
+    from app import jobs
+    jobs.atomic(_metadata_path(metadata["paper_id"]), metadata)
 
 
 def _load_paper(paper_id: uuid.UUID) -> dict[str, Any]:
@@ -397,14 +413,23 @@ def upload_paper(
             for page in pages:
                 _write_json(page_dir / f"{page['page']:06d}.json", page)
             _write_json(staging_dir / "structure.json", {"sections": sections, "chunks": chunks})
-            _write_json(staging_dir / "metadata.json", metadata)
+            if not library_db.enabled():
+                _write_json(staging_dir / "metadata.json", metadata)
             os.replace(temp_pdf, staging_dir / "source.pdf")
             staged_bytes = sum(path.stat().st_size for path in staging_dir.rglob("*") if path.is_file())
             if _storage_usage_bytes() + staged_bytes > MAX_STORAGE_BYTES:
                 raise HTTPException(status_code=507, detail="Paper storage quota reached")
             destination = papers_dir / str(paper_id)
             os.replace(staging_dir, destination)
-            if replacement:
+            if library_db.enabled():
+                try:
+                    library_db.save(metadata, create=True, replacement=replacement)
+                except Exception:
+                    # Preserve the PDF if a connection loss made commit status uncertain.
+                    if not library_db.records(paper_id):
+                        shutil.rmtree(destination, ignore_errors=True)
+                    raise
+            elif replacement:
                 # Keep the previous source addressable for old evidence links.
                 old_path = _papers_dir() / replacement["paper_id"] / "metadata.json"
                 old_metadata = _read_metadata(old_path)
@@ -463,7 +488,17 @@ def delete_paper(paper_id: uuid.UUID):
             raise HTTPException(409, '该论文有后台解析或翻译任务，请等待处理结束后再删除。')
         directory = _papers_dir() / str(paper_id)
         try:
-            shutil.rmtree(directory)
+            if library_db.enabled():
+                pending = directory.with_name(".delete-" + str(paper_id))
+                directory.rename(pending)
+                try:
+                    library_db.delete(paper_id)
+                except Exception:
+                    pending.rename(directory)
+                    raise
+                shutil.rmtree(pending)
+            else:
+                shutil.rmtree(directory)
         except OSError as error:
             raise HTTPException(503, "删除未完成，请刷新论文库后重试。") from error
     return Response(status_code=204)

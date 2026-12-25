@@ -13,3 +13,6 @@
 !frontend/*.html
 !frontend/assets/
 !frontend/assets/**
+
+!backend/app/migrations/
+!backend/app/migrations/*.sql
