@@ -6,7 +6,12 @@
   const pid=()=>{if(!el('activePaper').value)throw new Error('请先导入论文。');return el('activePaper').value;};
   const page=()=>Math.max(1,Math.trunc(Number(el('activePage').value))||1);
   async function request(url,body,method='POST',timeoutMs=420000){
-    const response=await fetch(url,{...(body===undefined?{cache:'no-store'}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),signal:AbortSignal.timeout(timeoutMs)});
+    let response;
+    try {response=await fetch(url,{...(body===undefined?{cache:'no-store'}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),signal:AbortSignal.timeout(timeoutMs)});}
+    catch(error){
+      if(error?.name==='TimeoutError'||error?.name==='AbortError')throw new Error('等待后端响应超时。多篇综述需要逐篇处理，请稍后重试，或减少本次论文数量。');
+      throw new Error('没有连上后端服务。请确认本地服务正在运行；如果使用线上网站，请检查线上服务和部署日志。');
+    }
     const data=response.status===204?{}:await response.json();
     if(!response.ok){const e=new Error(typeof data.detail==='string'?data.detail:response.status===422?'输入内容不符合要求，请检查必填项和字数。':'请求失败（'+response.status+'）');e.data=data;e.status=response.status;throw e;}
     return data;
