@@ -341,7 +341,8 @@ def test_quick_overview_adds_innovation_and_improvement_modules_and_merges_metho
     source = (
         'The Local Gaussian-Guided module aggregates local context around salient points.\n'
         'The Confidence-Aware Alignment module combines local and global similarity.\n'
-        'Our method improves sign language translation results.\nFuture work will study more languages.'
+        'Our method improves sign language translation results.\n'
+        'However, performance remains weak on low-resource signs because of limited training data.'
     )
     paper = upload(client, text=source, name='sign-language-translation.pdf')
     captured = {}
@@ -355,8 +356,8 @@ def test_quick_overview_adds_innovation_and_improvement_modules_and_merges_metho
              'quote': 'The Confidence-Aware Alignment module combines local and global similarity.'},
             {'topic': '本文创新点', 'explanation': '方法改善了手语翻译结果。', 'page': 1,
              'quote': 'Our method improves sign language translation results.'},
-            {'topic': '有待改进之处', 'explanation': '作者提出后续研究更多语言。', 'page': 1,
-             'quote': 'Future work will study more languages.'},
+            {'topic': '本文有待改进的缺陷', 'explanation': '低资源手语表现较弱，原因是训练数据有限。', 'page': 1,
+             'quote': 'However, performance remains weak on low-resource signs because of limited training data.'},
         ]})
 
     monkeypatch.setattr(workflow_features, 'complete_messages', fake_complete)
@@ -364,11 +365,12 @@ def test_quick_overview_adds_innovation_and_improvement_modules_and_merges_metho
 
     assert response.status_code == 200, response.text
     items = response.json()['items']
-    assert [item['topic'] for item in items] == ['核心方法', '本文创新点', '有待改进之处']
+    assert [item['topic'] for item in items] == ['核心方法', '本文创新点', '本文有待改进的缺陷']
     assert items[0]['explanation'].startswith('1、LGG')
     assert '2、CAA' in items[0]['explanation']
     assert len(items[0]['sources']) == 2
-    assert '本文创新点' in captured['prompt'] and '有待改进之处' in captured['prompt']
+    assert '本文创新点' in captured['prompt'] and '本文有待改进的缺陷' in captured['prompt']
+    assert 'weaknesses' in captured['prompt'] and 'future-work suggestion is not itself a defect' in captured['prompt']
 
 
 def test_research_discovery_falls_back_to_user_terms_when_model_json_is_invalid(client, monkeypatch):
