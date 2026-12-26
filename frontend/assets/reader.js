@@ -3,7 +3,7 @@
   const el = id => document.getElementById(id);
   const paperId = location.pathname.split('/').filter(Boolean)[1];
   const params = new URLSearchParams(location.search);
-  const state = {paper:null,page:1,request:0,poll:null,fit:false,zoom:100,text:'',translating:false,ocrPage:null,translationVersion:0,translationMode:'page',translationJob:null,translationPoll:null};
+  const state = {paper:null,page:1,request:0,poll:null,fit:false,zoom:100,text:'',translating:false,ocrPage:null,translationVersion:0,translationMode:'page',translationJob:null,translationPoll:null,materialSelection:''};
 
   const toolIds = {text:'readerToolText',overview:'readerToolOverview',translation:'readerToolTranslation',citations:'readerToolCitations',figures:'readerToolFigures',code:'readerToolCode',terms:'readerToolTerms'};
   function activateReaderTool(name) {
@@ -55,6 +55,34 @@
   function authors(paper) {
     const names = (paper.authors?.length ? paper.authors : String(paper.author || '').split(/[,;，；\n]+/)).filter(Boolean);
     return names.slice(0,5).join(', ') + (names.length > 5 ? ', etc' : '');
+  }
+  function selectedPageText() {
+    const selection = getSelection();
+    return selection && selection.rangeCount && el('pageText').contains(selection.anchorNode) && el('pageText').contains(selection.focusNode) ? selection.toString().trim() : '';
+  }
+  function updateWritingMaterialSelection() {
+    const selected = selectedPageText();
+    state.materialSelection = selected.slice(0, window.TraceWritingMaterials?.maxQuoteLength || 4000);
+    const button = el('collectWritingMaterial');
+    if (!button) return;
+    button.disabled = !state.materialSelection;
+    el('writingMaterialStatus').textContent = selected.length > 4000 ? '已选中内容，保存时会保留前 4000 个字符。' : selected ? '已选中 ' + selected.length + ' 个字符。' : '选中一段原文后，可保存为写作素材。';
+  }
+  function openWritingMaterialDialog() {
+    updateWritingMaterialSelection();
+    if (!state.materialSelection) { el('writingMaterialStatus').textContent = '请先在本页文字中选中一段原文。'; return; }
+    el('writingMaterialSource').textContent = (state.paper?.title || state.paper?.filename || '当前论文') + ' · 第 ' + state.page + ' 页';
+    el('writingMaterialQuote').textContent = state.materialSelection;
+    el('writingMaterialNote').value = '';
+    el('writingMaterialDialog').showModal();
+  }
+  function saveWritingMaterial() {
+    try {
+      const result = window.TraceWritingMaterials.add({paperId,paperTitle:state.paper?.title || state.paper?.filename,page:state.page,quote:state.materialSelection,note:el('writingMaterialNote').value});
+      el('writingMaterialDialog').close();
+      el('writingMaterialStatus').textContent = result.duplicate ? '这段素材已经收集过，可在写作页素材库中找到。' : '已保存。去写作页的“写作素材”中可插入摘录与引用。';
+      el('collectWritingMaterial').disabled = true;
+    } catch (error) { el('writingMaterialStatus').textContent = error.message || '素材保存失败。'; }
   }
   function renderHeaderMeta(paper) {
     const container = el('readerHeaderMeta');
@@ -256,7 +284,8 @@
       });
     });
     activateReaderTool(params.get('tool') || 'text');
-    el('pageText').addEventListener('mouseup',()=>{const selection=getSelection();if(selection?.toString().trim()&&el('pageText').contains(selection.anchorNode)&&el('pageText').contains(selection.focusNode)){state.translationVersion++;state.translationMode='paragraph';el('translationSource').value=selection.toString().trim();el('translationResult').textContent='原文已选中，点击“翻译段落”。';}});
+    el('pageText').addEventListener('mouseup',()=>{updateWritingMaterialSelection();const selection=getSelection();if(selection?.toString().trim()&&el('pageText').contains(selection.anchorNode)&&el('pageText').contains(selection.focusNode)){state.translationVersion++;state.translationMode='paragraph';el('translationSource').value=selection.toString().trim();el('translationResult').textContent='原文已选中，点击“翻译段落”。';}});
+    document.addEventListener('selectionchange',updateWritingMaterialSelection);
     el('translationSource').addEventListener('input',()=>{state.translationVersion++;state.translationMode='paragraph';el('translationResult').textContent='原文已修改，点击“翻译段落”。';});
     el('translationTarget').addEventListener('change',()=>{state.translationMode='page';el('translationSource').value=state.text;refreshSavedTranslation();});
     el('returnToReader').onclick=()=>{activateReaderTool('text');el('readerCanvas').scrollIntoView({behavior:'smooth',block:'center'});};
@@ -265,11 +294,15 @@
     el('openResearchNotes').addEventListener('click',()=>{
       const topWindow=window.top;
       const returnPath=topWindow!==window.self?topWindow.location.pathname+topWindow.location.search:location.pathname+location.search;
-      const query=new URLSearchParams({mode:'note-paper',paper:paperId,page:String(state.page),return:returnPath});
-      if(topWindow!==window.self){const note=new URLSearchParams(topWindow.location.search).get('note');if(note)query.set('note',note);}
-      const destination='/workbench?'+query.toString();
+      const query=new URLSearchParams({paper:paperId,page:String(state.page),return:returnPath});
+      const destination='/writing?'+query.toString();
       if(topWindow!==window.self)topWindow.location.assign(destination);else location.assign(destination);
     });
+    el('collectWritingMaterial').addEventListener('mousedown',event=>event.preventDefault());
+    el('collectWritingMaterial').addEventListener('click',openWritingMaterialDialog);
+    el('cancelWritingMaterial').addEventListener('click',()=>el('writingMaterialDialog').close());
+    el('cancelWritingMaterialAction').addEventListener('click',()=>el('writingMaterialDialog').close());
+    el('saveWritingMaterial').addEventListener('click',saveWritingMaterial);
     addEventListener('pagehide',()=>{clearTimeout(state.poll);clearTimeout(state.translationPoll);});
     addEventListener('pageshow',event=>{if(event.persisted){pollOcr();if(state.translationJob)pollTranslationJob();}});
     try{await refreshPaper();await loadPage(params.get('page')||1);await pollOcr();

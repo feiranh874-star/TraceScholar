@@ -36,7 +36,7 @@
     {id:'translation', name:'批量翻译', group:'阅读与核对', kind:'workspace', panel:'translation', control:'translateDocument', selection:'multi', description:'勾选多篇论文，核对各自总页数后，批量翻译指定页面或全文。'},
     {id:'writing', name:'论文写作', group:'研究与写作', kind:'page', control:'paperEditor', selection:'none', description:'在独立写作区撰写论文，从论文库插入引用并自动维护文中编号和文末参考文献。'},
     {id:'agent', name:'分步研究助手', group:'研究与写作', kind:'workspace', panel:'agent', control:'runAgent', extra:['loadRuns'], selection:'multi', description:'勾选论文并提出问题，让助手分步查资料，查看执行记录与来源。'},
-    {id:'review', name:'五步 SOP 文献综述', group:'研究与写作', kind:'workspace', panel:'review', control:'generateLiteratureReview', extra:['planOutline','draftOutline'], selection:'multi', description:'最多选择 10 篇或一个收藏夹。每篇单独生成完整五步 SOP，全部完成后再整理跨论文关系与总结合段。'},
+    {id:'review', name:'五步 SOP 文献综述', group:'研究与写作', kind:'workspace', panel:'review', control:'generateLiteratureReview', extra:['planOutline'], selection:'multi', description:'最多选择 10 篇或一个收藏夹。每篇单独生成完整五步 SOP，全部完成后再整理跨论文关系与总结合段；研究提纲可单独生成。'},
     {id:'claim', name:'研究方向核对', group:'研究与写作', kind:'workspace', panel:'review', control:'collectClaim', selection:'multi', description:'用所选论文的原文证据核对研究方向，查看已有成果和不足。'},
     {id:'chart', name:'CSV 图表与图注', group:'图表与数据', kind:'home', control:'buildChart', selection:'none', description:'上传自己的实验 CSV，生成图表、图注与可复现绘图脚本。'},
   ];

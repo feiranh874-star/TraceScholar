@@ -35,11 +35,12 @@ test('clicking a saved paper link opens an in-context split workspace and saves 
   assert.doesNotMatch(source.slice(source.indexOf('function appendLink('), source.indexOf('async function renderPaperChoices()')), /anchor\.target\s*=/);
 });
 
-test('reader notes action switches to note-paper mode and the split view has an in-context close button', () => {
+test('reader writing action opens the writing workspace at the current paper page', () => {
   const reader = fs.readFileSync(path.join(__dirname, '../assets/reader.js'), 'utf8');
   const workbench = fs.readFileSync(path.join(__dirname, '../assets/workbench.js'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '../workbench.html'), 'utf8');
-  assert.match(reader, /mode:'note-paper',paper:paperId,page:String\(state\.page\),return:returnPath/);
+  assert.match(reader, /paper:paperId,page:String\(state\.page\),return:returnPath/);
+  assert.match(reader, /const destination='\/writing\?'/);
   assert.match(page, /id="wbClose"/);
   assert.match(workbench, /isInternalPath\(params\.get\('return'/);
   assert.doesNotMatch(page, /href="\/workbench/);
@@ -48,6 +49,7 @@ test('reader notes action switches to note-paper mode and the split view has an 
   assert.match(workbench, /fill\(\$\('leftPaper'\),requestedPaper/);
   assert.match(workbench, /saved\.layoutVersion===2\?saved\.left:requestedMode==='note-paper'\?saved\.right:saved\.left/);
   assert.match(workbench, /layoutVersion:2/);
+  assert.match(page, /class="wb-header-controls"/);
 });
 
 test('closing or changing the reading layout waits for note autosave', () => {

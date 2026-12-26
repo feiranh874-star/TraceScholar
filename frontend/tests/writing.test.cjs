@@ -17,6 +17,26 @@ test('writing workspace presents the library source on the left and the manuscri
  assert.match(html,/id="paperEditor"[^>]*contenteditable="true"/);
  assert.match(html,/id="insertCitation"/);
  assert.match(css,/grid-template-columns:minmax\(265px,330px\) minmax\(0,1fr\)/);
+ assert.match(html,/id="writingMaterialsList"/);
+ assert.match(html,/writing-materials\.js/);
+ assert.match(css,/\.writing-editor-toolbar\{position:static/);
+ assert.match(css,/\.writing-material-card/);
+});
+
+test('writing can return to the reader that opened it and has no sticky editor toolbar',()=>{
+ assert.match(js,/safeReturnPath\(params\.get\('return'\)\)/);
+ assert.match(css,/\.writing-editor-toolbar\{position:static/);
+ assert.doesNotMatch(css,/\.writing-editor-toolbar\{position:sticky/);
+});
+
+test('literature review keeps the evidence-based hierarchical path and removes draft generation',()=>{
+ const workspace=fs.readFileSync(path.join(root,'workspace.html'),'utf8');
+ const workspaceJs=fs.readFileSync(path.join(root,'assets/workspace.js'),'utf8');
+ assert.match(workspace,/id="planOutline"/);
+ assert.doesNotMatch(workspace,/id="draftOutline"|生成写作初稿/);
+ assert.match(workspaceJs,/literature-path-document/);
+ assert.match(workspaceJs,/filter\(relation=>\(relation\.evidence\|\|\[\]\)\.length>=2\)/);
+ assert.match(workspaceJs,/核对原文/);
 });
 
 test('citation numbering follows first appearance and reuses a number for repeated citations',()=>{

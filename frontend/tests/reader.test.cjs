@@ -63,10 +63,14 @@ test('fit width fills the reader frame while whole-page mode fits both dimension
 test('reader page exposes the note action in its top header beside the original PDF',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
  const header=html.slice(html.indexOf('<header class="reader-header">'),html.indexOf('</header>'));
- assert.match(header,/id="openResearchNotes"[^>]*>做笔记/);
+ assert.match(header,/id="openResearchNotes"[^>]*>去写作/);
  assert.match(header,/id="originalPdfLink"/);
  assert.ok(header.indexOf('id="openResearchNotes"')<header.indexOf('id="originalPdfLink"'));
  assert.doesNotMatch(html.slice(html.indexOf('reader-workspace-actions'),html.indexOf('reader-quick-overview')),/id="openResearchNotes"/);
+ assert.match(html,/id="collectWritingMaterial"/);
+ assert.match(html,/id="writingMaterialDialog"/);
+ assert.match(reader,/new URLSearchParams\(\{paper:paperId,page:String\(state\.page\),return:returnPath\}\)/);
+ assert.match(reader,/const destination='\/writing\?'/);
 });
 
 test('reader header keeps compact paper status and removes the redundant metadata dropdown',()=>{

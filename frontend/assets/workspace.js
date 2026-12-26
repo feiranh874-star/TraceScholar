@@ -68,22 +68,22 @@
     const stepOrder=[['framework','第一步 · 全文框架'],['evidence_chain','第二步 · Figure 证据链'],['methods','第三步 · Methods 技术逻辑'],['discussion','第四步 · Discussion 批判性思考'],['defects','第五步 · 本文有待改进的缺陷']];
     const papersHtml=(report.papers||[]).map(p=>'<article class="literature-paper-card"><h3>'+esc(p.title)+'</h3>'+stepOrder.map(([key,title])=>{const step=p.steps?.[key]||{};return '<section class="literature-step"><strong>'+esc(title)+'</strong><p>'+esc(step.explanation||'未找到足够证据。')+'</p>'+(step.source?'<div class="workspace-links"><span class="workspace-badge">原文第 '+step.source.page+' 页</span>'+link(step.source.paper_id,step.source.page,'核对原文')+'</div>':'<small>本次核对片段未找到可验证原文。</small>')+'</section>';}).join('')+'</article>').join('');
     const citationRelations=(report.citation_relations||[]).map((r,index)=>'<article class="literature-citation-relation"><strong>'+(index+1)+'、'+esc(r.from_title)+' → '+esc(r.to_title)+'</strong><p><span class="workspace-badge">真实引用关系</span> '+esc(r.from_title)+' 的参考文献［'+esc(r.reference_number)+'］与库内论文题名或标识符匹配。</p><div class="workspace-links">'+link(r.from_paper_id,r.page,'核对引用页')+'</div><blockquote>'+esc(r.quote)+'</blockquote></article>').join('')||'<p>当前所选论文之间没有匹配到可核对的真实引用关系。</p>';
-    const relationships=(report.relationships||[]).map((r,index)=>'<article class="literature-relation"><strong>'+(index+1)+'、'+esc(titleMap.get(r.from_paper_id)||r.from_paper_id)+' → '+esc(titleMap.get(r.to_paper_id)||r.to_paper_id)+'</strong><p><span class="workspace-badge">AI 推断的技术关系</span> '+esc(r.relation)+'：'+esc(r.summary)+'</p>'+((r.evidence||[]).length?'<div class="literature-relation-evidence"><small>两端原文依据</small>'+r.evidence.map(e=>'<div><span>'+esc(e.paper_title)+' · '+esc(e.step_title)+' · 第 '+esc(e.page)+' 页</span>'+link(e.paper_id,e.page,'核对原文')+'<blockquote>'+esc(e.quote)+'</blockquote></div>').join('')+'</div>':'<p class="notice">缺少两端逐字核对引文，已隐藏该关系。</p>')+((r.branches||[]).length?'<ol class="literature-branch-tree">'+r.branches.map(b=>'<li>'+esc(b.path)+'<small>条件：'+esc(b.condition)+'；局限：'+esc(b.limitation)+'</small></li>').join('')+'</ol>':'')+'</article>').join('')||'<p>暂未形成同时具备两端原文依据的候选技术关系。</p>';
-    const relations=report.relationships||[],outgoing=new Map(),incoming=new Set();
-    for(const relation of relations){if(!outgoing.has(relation.from_paper_id))outgoing.set(relation.from_paper_id,[]);outgoing.get(relation.from_paper_id).push(relation);incoming.add(relation.to_paper_id);}
-    const treeLines=[],roots=[...outgoing.keys()].filter(id=>!incoming.has(id));
-    const renderPath=(id,prefix,visited)=>{
-      const edges=outgoing.get(id)||[];
-      edges.forEach((relation,index)=>{
-        const last=index===edges.length-1,branch=last?'└── ':'├── ',childPrefix=prefix+(last?'    ':'│   ');
-        treeLines.push(prefix+branch+(titleMap.get(relation.to_paper_id)||relation.to_paper_id)+'：'+relation.summary);
-        for(const item of relation.branches||[])treeLines.push(childPrefix+'└── '+item.path+'（条件：'+item.condition+'；局限：'+item.limitation+'）');
-        if(!visited.has(relation.to_paper_id)){const next=new Set(visited);next.add(relation.to_paper_id);renderPath(relation.to_paper_id,childPrefix,next);}
-      });
+    const pathRelations=(report.relationships||[]).filter(relation=>(relation.evidence||[]).length>=2),outgoing=new Map(),incoming=new Set();
+    for(const relation of pathRelations){if(!outgoing.has(relation.from_paper_id))outgoing.set(relation.from_paper_id,[]);outgoing.get(relation.from_paper_id).push(relation);incoming.add(relation.to_paper_id);}
+    const pathEvidence=(relation)=>(relation.evidence||[]).map(e=>'<li><div><span>'+esc(e.paper_title)+' · 第 '+esc(e.page)+' 页</span> '+link(e.paper_id,e.page,'核对原文')+'</div><blockquote>'+esc(e.quote||'')+'</blockquote></li>').join('');
+    const renderPathEdges=(id,visited)=>{
+      const edges=outgoing.get(id)||[];if(!edges.length)return '';
+      return '<ul>'+edges.map(relation=>{
+        const target=titleMap.get(relation.to_paper_id)||relation.to_paper_id,next=new Set(visited),alreadyVisited=visited.has(relation.to_paper_id);next.add(relation.to_paper_id);
+        let html='<li class="literature-path-relation"><div class="literature-path-target"><span class="literature-path-arrow" aria-hidden="true">↳</span><strong>'+esc(target)+'</strong><span class="workspace-badge">AI 推断的技术关系</span></div><p><b>'+esc(relation.relation)+'</b> · '+esc(relation.summary)+'</p><div class="literature-path-sources"><span>原文依据</span><ul>'+pathEvidence(relation)+'</ul></div>';
+        if((relation.branches||[]).length)html+='<ul class="literature-path-branches">'+relation.branches.map(branch=>'<li><strong>'+esc(branch.path)+'</strong><p>适用条件：'+esc(branch.condition)+'；局限：'+esc(branch.limitation)+'</p></li>').join('')+'</ul>';
+        if(!alreadyVisited)html+=renderPathEdges(relation.to_paper_id,next);
+        return html+'</li>';
+      }).join('')+'</ul>';
     };
-    roots.forEach((id,index)=>{if(index)treeLines.push('');treeLines.push((titleMap.get(id)||id)+'：提出基础研究问题');renderPath(id,'',new Set([id]));});
-    const pathTree=treeLines.join('\n')||'暂无同时具备两端原文依据的候选路径。';
-    return '<p class="notice">'+esc(report.notice)+'</p><p>已整理 '+(report.papers||[]).length+' 篇论文。真实引用关系与 AI 推断的技术关系分开显示，递进关系只保留有两端原文依据的候选关系。</p><div class="literature-paper-list">'+papersHtml+'</div><h3>真实引用关系</h3><p class="notice">'+esc(report.citation_notice||'仅展示已从参考文献中匹配到的库内论文。')+'</p><div class="literature-citation-list">'+citationRelations+'</div><h3>研究路径与分支</h3><p class="notice">以下是 AI 根据各篇 SOP 归纳的候选技术关系，不等同于论文原文的引用关系。</p><pre class="literature-path-tree">'+esc(pathTree)+'</pre><div class="literature-relation-list">'+relationships+'</div><h3>总结合段</h3><div class="literature-synthesis">'+esc(report.synthesis||'')+'</div><p class="notice">'+(report.limits||[]).map(esc).join('；')+'</p>';
+    const roots=[...outgoing.keys()].filter(id=>!incoming.has(id)),pathRoots=roots.length?roots:[...outgoing.keys()];
+    const pathDocument=pathRelations.length?'<ul class="literature-path-document">'+pathRoots.map(id=>'<li class="literature-path-paper"><strong>'+esc(titleMap.get(id)||id)+'</strong>'+renderPathEdges(id,new Set([id]))+'</li>').join('')+'</ul>':'<p class="notice">暂无同时具备两端原文依据的候选技术关系。</p>';
+    return '<p class="notice">'+esc(report.notice)+'</p><p>已整理 '+(report.papers||[]).length+' 篇论文。真实引用关系与 AI 推断的技术关系分开显示，递进关系只保留有两端原文依据的候选关系。</p><div class="literature-paper-list">'+papersHtml+'</div><h3>真实引用关系</h3><p class="notice">'+esc(report.citation_notice||'仅展示已从参考文献中匹配到的库内论文。')+'</p><div class="literature-citation-list">'+citationRelations+'</div><h3>研究路径与分支</h3><p class="notice">以下采用分层文档结构呈现 AI 推断的候选技术关系，不等同于论文原文的引用关系。每条关系单独列出原文核对入口。</p><section class="literature-path-document-wrap" aria-label="研究路径 Markdown 结构">'+pathDocument+'</section><h3>总结合段</h3><div class="literature-synthesis">'+esc(report.synthesis||'')+'</div><p class="notice">'+(report.limits||[]).map(esc).join('；')+'</p>';
   }
   function renderResearchOutline(data){
     const evidence=data.draft?.citations||data.evidence||[];
@@ -91,16 +91,16 @@
     const refs=(data.references||[]).map(ref=>'<li>['+esc(ref.label)+'] '+esc((ref.authors||[]).join(', '))+(ref.authors?.length?'. ':'')+esc(ref.title)+'. '+esc(ref.arxiv_id||ref.doi||'元数据未报告 DOI/arXiv')+'</li>').join('');
     return '<div class="outline-sections">'+sections+'</div>'+(data.draft?.answer?'<div class="translation-result">'+esc(data.draft.answer)+'</div>':'')+'<details open><summary>真实参考文献（仅所选库内记录）</summary><ol class="outline-reference-list">'+refs+'</ol></details><details><summary>查看提纲依据</summary>'+sourceCards(evidence)+'</details><div class="tool-actions"><button class="text-button" id="downloadWorkspaceOutline">下载 Markdown</button></div>';
   }
-  async function createResearchOutline(generate){
+  async function createResearchOutline(){
     const idea=el('outlineIdea').value.trim();
     if(!idea){el('outlineError').hidden=false;el('outlineError').textContent='输入不能为空';el('outlineIdea').focus();return;}
     el('outlineError').hidden=true;
     const ids=selected();
     if(!ids.length){el('outlineResult').textContent='请先勾选至少一篇论文。';return;}
-    if(ids.length>10){el('outlineResult').textContent='研究提纲和初稿一次最多使用 10 篇论文，请减少勾选后重试。';return;}
-    const button=el(generate?'draftOutline':'planOutline');button.disabled=true;el('outlineResult').textContent='正在整理有来源的研究'+(generate?'初稿':'提纲')+'…';
+    if(ids.length>10){el('outlineResult').textContent='研究提纲一次最多使用 10 篇论文，请减少勾选后重试。';return;}
+    const button=el('planOutline');button.disabled=true;el('outlineResult').textContent='正在整理有来源的研究提纲…';
     try{
-      const data=await request('/api/library/outline',{paper_ids:ids,idea,generate});
+      const data=await request('/api/library/outline',{paper_ids:ids,idea});
       el('outlineResult').innerHTML=renderResearchOutline(data);
       el('downloadWorkspaceOutline').onclick=()=>download(JSON.stringify(data,null,2),'research-outline.json','application/json');
     }catch(error){el('outlineResult').textContent=error.message;}finally{button.disabled=false;}
@@ -109,8 +109,7 @@
   el('paperChoices').addEventListener('change',event=>{if(event.target.matches('input[type=checkbox]')&&el('literatureReviewCollection').value){el('literatureReviewCollection').value='';el('literatureReviewStatus').textContent='已切换为按上方勾选论文生成。';}});
   el('generateLiteratureReview').onclick=async()=>{const button=el('generateLiteratureReview'),status=el('literatureReviewStatus'),output=el('literatureReviewResult');button.disabled=true;el('saveLiteratureReviewNote').hidden=true;status.textContent='将逐篇生成五步综述，全部完成后再整理跨论文关系与总结…';output.replaceChildren();try{const collectionId=el('literatureReviewCollection').value,ids=selected();if(!collectionId&&(!ids.length||ids.length>10))throw new Error(ids.length?'一次最多选择 10 篇论文。':'请先勾选论文或选择一个收藏夹。');const report=await request('/api/library/literature-review',{paper_ids:collectionId?[]:ids,collection_id:collectionId||null,topic:el('literatureReviewTopic').value.trim()},'POST',900000);lastLiteratureReview=report;if(!el('outlineIdea').value.trim()&&report.topic)el('outlineIdea').value=report.topic;output.innerHTML=renderLiteratureReview(report);el('saveLiteratureReviewNote').hidden=false;status.textContent='逐篇综述与跨论文总结已完成，可核对原文并生成独立笔记。';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
   el('saveLiteratureReviewNote').onclick=()=>{if(lastLiteratureReview)openLiteratureReviewNote(lastLiteratureReview);};
-  el('planOutline').onclick=()=>createResearchOutline(false);
-  el('draftOutline').onclick=()=>createResearchOutline(true);
+  el('planOutline').onclick=()=>createResearchOutline();
   async function review(generate){return action(generate?'generateReview':'collectReview','reviewResult',async o=>{const r=await request('/api/library/review',{paper_ids:selected(),topic:requiredText('reviewTopic'),generate});o.innerHTML='<p class="notice">'+esc(r.notice)+'</p><p>已整理 '+r.timeline.length+' 篇论文的 Future Work 候选片段。</p>'+(r.draft?answer(r.draft):'')+'<h3>Future Work 原文时间线</h3>'+r.timeline.map(p=>'<details class="workspace-result"><summary>'+esc(p.arxiv_month||'时间未知')+' · '+esc(p.title)+'</summary>'+(p.future_work.length?p.future_work.map(e=>text(e.text)+link(p.paper_id,e.source.page_start)).join(''):'<p>未提取到明确片段。</p>')+'</details>').join('')+'<button id="saveReview" class="secondary-button">下载完整证据报告</button>';el('saveReview').onclick=()=>download(JSON.stringify(r,null,2),'research-review.json','application/json');});}
   async function checkClaim(generate){return action(generate?'assessClaim':'collectClaim','claimResult',async o=>{const r=await request('/api/library/claim-review',{paper_ids:selected(),claim:requiredText('claimText'),generate});o.innerHTML='<p class="notice">'+esc(r.scope)+'</p><ol>'+r.checklist.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>'+(r.assessment?answer(r.assessment):sourceCards(r.evidence));});}
   el('collectClaim').onclick=()=>checkClaim(false);el('assessClaim').onclick=()=>checkClaim(true);

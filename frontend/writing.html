@@ -6,10 +6,11 @@
   <title>论文写作 · TraceScholar</title>
   <link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/app.css?v=sidebar-refresh-1">
-  <link rel="stylesheet" href="/assets/writing.css?v=2">
+  <link rel="stylesheet" href="/assets/writing.css?v=3">
   <link rel="stylesheet" href="/assets/onboarding.css?v=sidebar-refresh-1">
   <script src="/assets/vendor/notes/docx.umd.js?v=9.5.1" defer></script>
-  <script src="/assets/writing.js?v=2" defer></script>
+  <script src="/assets/writing-materials.js?v=1" defer></script>
+  <script src="/assets/writing.js?v=3" defer></script>
 <link rel="stylesheet" href="/assets/global-tasks.css?v=sidebar-refresh-2"><script src="/assets/global-tasks.js?v=sidebar-refresh-2" defer></script></head>
 <body class="writing-page">
   <header class="writing-header">
@@ -31,7 +32,8 @@
       <article id="selectedPaperCard" class="writing-paper-card" aria-live="polite"><p>选择论文查看书目信息。</p></article>
       <button id="insertCitation" class="primary-button writing-insert-button" type="button" disabled>插入引用到正文</button>
       <section class="writing-used-references"><div class="writing-used-heading"><h3>正文已引用</h3><span id="usedReferenceCount">0 篇</span></div><div id="usedReferences" class="writing-used-list"><p class="writing-empty">尚未插入引用。</p></div></section>
-      <p class="writing-local-note">草稿保存在当前浏览器。文末条目只依据论文库里已有的题名、作者、DOI 和 arXiv 信息生成。</p>
+      <section class="writing-materials" aria-labelledby="writingMaterialsHeading"><div class="writing-used-heading"><h3 id="writingMaterialsHeading">写作素材</h3><span id="writingMaterialsCount">0 条</span></div><label class="writing-material-search-label" for="writingMaterialSearch">查找摘录</label><input id="writingMaterialSearch" type="search" placeholder="搜索原文、论文或备注" autocomplete="off"><div id="writingMaterialsList" class="writing-materials-list" aria-live="polite"><p class="writing-empty">还没有素材。阅读论文时选中原文，点“收集为写作素材”。</p></div><p class="writing-material-note">插入摘录时会同时插入论文引用；同一篇论文共用一个文中编号。</p></section>
+      <p class="writing-local-note">草稿和写作素材保存在当前浏览器。文末条目只依据论文库里已有的题名、作者、DOI 和 arXiv 信息生成。</p>
     </aside>
     <section class="writing-document-panel" aria-label="论文正文编辑区">
       <div class="writing-editor-toolbar" role="toolbar" aria-label="论文格式工具">
@@ -40,7 +42,7 @@
         <button type="button" data-command="formatBlock" data-value="h2">小标题</button>
         <button type="button" data-command="insertUnorderedList">项目符号</button>
         <button type="button" id="undoWriting" title="撤回（Ctrl/⌘+Z）">↶ 撤回</button>
-        <span class="writing-editor-hint">在正文中定位光标，再从左侧插入引用</span>
+        <span class="writing-editor-hint">先定位正文光标，再插入引用或素材</span>
       </div>
       <article id="paperEditor" class="paper-editor" contenteditable="true" role="textbox" aria-label="正在写作的论文正文" aria-multiline="true" data-placeholder="从这里开始写作。点击左侧论文后插入引用，文中编号和文末参考文献会自动同步。"></article>
       <section id="bibliographyPage" class="writing-bibliography-page" aria-label="自动生成的参考文献页">

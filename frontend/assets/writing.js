@@ -1,7 +1,8 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const state = {papers:[], selectedId:'', savedRange:null, saveTimer:null, lastSaved:''};
+  const params = new URLSearchParams(location.search);
+  const state = {papers:[], selectedId:params.get('paper')||'', savedRange:null, saveTimer:null, lastSaved:''};
   const storageKey = 'tracescholar-paper-writing-v1';
   const editor = $('paperEditor');
 
@@ -120,6 +121,31 @@
       item.textContent = bibliographyText(record.paper, record.fallbackTitle); bibliography.append(item);
     }
   }
+  function renderWritingMaterials() {
+    const api = window.TraceWritingMaterials, host = $('writingMaterialsList');
+    if (!api || !host) return;
+    const items = api.read(), query = $('writingMaterialSearch').value.trim().normalize('NFKC').toLowerCase();
+    $('writingMaterialsCount').textContent = items.length + ' 条';
+    host.replaceChildren();
+    const matches = items.filter(item => [item.paperTitle,item.quote,item.note].join(' ').normalize('NFKC').toLowerCase().includes(query));
+    if (!matches.length) {
+      const empty = document.createElement('p'); empty.className = 'writing-empty';
+      empty.textContent = items.length ? '没有匹配的素材。' : '还没有素材。阅读论文时选中原文，点“收集为写作素材”。';
+      host.append(empty); return;
+    }
+    for (const item of matches) {
+      const card = document.createElement('article'); card.className = 'writing-material-card';
+      const heading = document.createElement('div'); heading.className = 'writing-material-heading';
+      const source = document.createElement('a'); source.href = '/reader/' + encodeURIComponent(item.paperId) + '?page=' + encodeURIComponent(item.page || 1); source.target = '_blank'; source.rel = 'noopener'; source.textContent = (item.paperTitle || '未命名论文') + ' · 第 ' + (item.page || 1) + ' 页';
+      const quote = document.createElement('blockquote'); quote.textContent = item.quote;
+      heading.append(source); card.append(heading,quote);
+      if (item.note) { const note = document.createElement('p'); note.className = 'writing-material-user-note'; note.textContent = '备注：' + item.note; card.append(note); }
+      const actions = document.createElement('div'); actions.className = 'writing-material-actions';
+      const insert = document.createElement('button'); insert.type = 'button'; insert.className = 'primary-button'; insert.dataset.insertMaterial = item.id; insert.textContent = '插入摘录与引用';
+      const remove = document.createElement('button'); remove.type = 'button'; remove.dataset.removeMaterial = item.id; remove.textContent = '移除';
+      actions.append(insert,remove); card.append(actions); host.append(card);
+    }
+  }
   function captureRange() {
     const selection = window.getSelection();
     if (!selection?.rangeCount) return;
@@ -144,6 +170,26 @@
     const caret = document.createRange(); caret.setStartAfter(space); caret.collapse(true);
     window.getSelection().removeAllRanges(); window.getSelection().addRange(caret); state.savedRange = caret.cloneRange();
     renderReferences(); scheduleSave();
+  }
+  function insertMaterial(item) {
+    if (!item || !item.paperId || !String(item.quote || '').trim()) return;
+    editor.focus();
+    let range = state.savedRange?.cloneRange();
+    if (!range || !editor.contains(range.commonAncestorContainer)) { range = document.createRange(); range.selectNodeContents(editor); range.collapse(false); }
+    const quote = document.createElement('blockquote');
+    quote.append(document.createTextNode('“' + item.quote.trim() + '” '));
+    const marker = document.createElement('a'); marker.className = 'writing-citation'; marker.dataset.paperId = item.paperId;
+    marker.dataset.paperTitle = item.paperTitle || '未命名论文'; marker.href = '/reader/' + encodeURIComponent(item.paperId) + '?page=' + encodeURIComponent(item.page || 1);
+    marker.target = '_blank'; marker.rel = 'noopener'; marker.setAttribute('contenteditable','false'); marker.textContent = '[?]'; quote.append(marker);
+    range.deleteContents(); range.insertNode(quote);
+    const space = document.createTextNode('\u00a0'); quote.after(space);
+    const caret = document.createRange(); caret.setStartAfter(space); caret.collapse(true);
+    window.getSelection().removeAllRanges(); window.getSelection().addRange(caret); state.savedRange = caret.cloneRange();
+    renderReferences(); scheduleSave();
+  }
+  function safeReturnPath(value) {
+    try { const url = new URL(value || '/?view=library', location.origin); return url.origin === location.origin && value?.startsWith('/') && !value.startsWith('//') ? url.pathname + url.search + url.hash : '/?view=library'; }
+    catch { return '/?view=library'; }
   }
   function snapshot() { return JSON.stringify({title:$('writingTitle').value || '未命名论文',html:sanitizeHtml(editor.innerHTML)}); }
   function saveDraft(manual = false) {
@@ -214,12 +260,21 @@
   }
   function format(command, value = null) { editor.focus(); document.execCommand(command,false,value); captureRange(); renderReferences(); scheduleSave(); }
   function bind() {
+    const back = document.querySelector('.writing-header .reader-back'); if (back) back.href = safeReturnPath(params.get('return'));
     $('referenceSearch').addEventListener('input',renderPaperChoices);
     $('referencePaperSelect').addEventListener('change',event => {state.selectedId = event.target.value; renderSelectedPaper();});
     $('insertCitation').addEventListener('click',insertCitation);
     $('usedReferences').addEventListener('click',event => {const button=event.target.closest('[data-reference-paper]');if(!button)return;const target=getPaper(button.dataset.referencePaper);if(target){$('referenceSearch').value='';renderPaperChoices();$('referencePaperSelect').value=target.paper_id;state.selectedId=target.paper_id;renderSelectedPaper();}});
     editor.addEventListener('keyup',captureRange); editor.addEventListener('mouseup',captureRange);
     editor.addEventListener('input',() => {renderReferences();scheduleSave();});
+    $('writingMaterialSearch').addEventListener('input',renderWritingMaterials);
+    $('writingMaterialsList').addEventListener('mousedown',event => { if (event.target.closest('[data-insert-material]')) event.preventDefault(); });
+    $('writingMaterialsList').addEventListener('click',event => {
+      const insert = event.target.closest('[data-insert-material]'), remove = event.target.closest('[data-remove-material]');
+      if (insert) { const item = window.TraceWritingMaterials?.read().find(value => value.id === insert.dataset.insertMaterial); if (item) insertMaterial(item); }
+      if (remove) { window.TraceWritingMaterials?.remove(remove.dataset.removeMaterial); renderWritingMaterials(); }
+    });
+    addEventListener('storage',event => { if (event.key === window.TraceWritingMaterials?.key) renderWritingMaterials(); });
     $('writingTitle').addEventListener('input',scheduleSave);
     document.querySelectorAll('.writing-editor-toolbar [data-command]').forEach(button => {
       button.addEventListener('mousedown',event => event.preventDefault());
@@ -233,5 +288,5 @@
     document.addEventListener('selectionchange',captureRange);
     document.addEventListener('keydown',event => {if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();clearTimeout(state.saveTimer);saveDraft(true);}});
   }
-  loadDraft(); bind(); loadPapers().catch(error => {$('writingSaveState').textContent=error.message;});
+  loadDraft(); bind(); renderWritingMaterials(); loadPapers().catch(error => {$('writingSaveState').textContent=error.message;});
 })();

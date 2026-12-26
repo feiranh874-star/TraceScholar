@@ -1088,10 +1088,10 @@
 
   // Compatibility hook for older embedded callers. Active outline actions now
   // live beside the literature review in workspace.js.
-  async function createResearchOutline(generate) {
+  async function createResearchOutline() {
     if (!validateText("outlineIdea", "outlineError")) return;
     const output = byId("outlineResult");
-    if (output) output.textContent = generate ? "请在“综述与核对”中生成写作初稿。" : "请在“综述与核对”中生成研究提纲。";
+    if (output) output.textContent = "请在“文献综述”中生成研究提纲。";
   }
 
 

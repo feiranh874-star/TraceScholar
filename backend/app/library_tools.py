@@ -4,12 +4,11 @@ import math
 import re
 import uuid
 from collections import Counter
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from app import papers
 from app.models import RetrievalEvidenceRecord, SourceReference
 from app.retrieval import tokenize, search_evidence
-from app.research import _answer_with_evidence
 
 router = APIRouter(prefix='/api/library', tags=['library-tools'])
 
@@ -24,7 +23,6 @@ class Selection(BaseModel):
 class OutlineRequest(Selection):
     paper_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
     idea: str = Field(min_length=3, max_length=500)
-    generate: bool = False
 
 
 def _selected(ids):
@@ -61,7 +59,7 @@ def recommendations(paper_id: uuid.UUID):
 
 
 @router.post('/outline')
-def outline(body: OutlineRequest, request: Request):
+def outline(body: OutlineRequest):
     metadata=_selected(body.paper_ids)
     sources=[]
     for m in metadata:
@@ -88,9 +86,4 @@ def outline(body: OutlineRequest, request: Request):
         'references':references,'evidence':[x.model_dump() for x in sources],
         'mermaid':'flowchart LR\n  A[Local Papers] --> B[Evidence Retrieval]\n  B --> C[Source Validation]\n  C --> D[Research Outline]\n  D --> E[Human Verification]',
         'draft':None}
-    if body.generate:
-        answer=_answer_with_evidence('请整理所选论文的中文综述提纲，研究主题只是组织方向，不要求原论文已解决该主题。用 Abstract、Introduction、Related Work、待验证计划四个小节。'
-                                    '每个小节简短描述证据支持的内容，未支持的细节单独标待验证。禁止编造参考文献或实验；每个已有工作论述附 [E数字]。研究主题：'+body.idea,
-                                    sources,len(sources),request.app.state.settings,answer_mode='general')
-        result['draft']=answer.model_dump()
     return result
