@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>论文写作 · TraceScholar</title>
+  <link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css?v=39">
+  <link rel="stylesheet" href="/assets/writing.css?v=2">
+  <link rel="stylesheet" href="/assets/onboarding.css?v=2">
+  <script src="/assets/vendor/notes/docx.umd.js?v=9.5.1" defer></script>
+  <script src="/assets/writing.js?v=2" defer></script>
+</head>
+<body class="writing-page">
+  <header class="writing-header">
+    <a class="reader-back reader-back-button" href="/?view=tools" aria-label="返回研究工具"><span class="reader-back-icon" aria-hidden="true">←</span><span class="reader-back-label">研究工具</span></a>
+    <div class="writing-title-wrap"><span class="section-kicker">研究与写作</span><input id="writingTitle" aria-label="论文标题" maxlength="180" value="未命名论文"></div>
+    <span id="writingSaveState" class="writing-save-state" role="status">正在读取论文库…</span>
+    <button id="saveWriting" class="secondary-button" type="button">保存</button>
+    <button id="exportWord" class="primary-button" type="button">导出 Word</button>
+    <button id="printWriting" class="secondary-button" type="button">打印 / PDF</button>
+  </header>
+  <main class="writing-layout">
+    <aside class="writing-reference-panel" aria-label="论文库参考文献">
+      <div class="writing-panel-heading"><div><span class="section-kicker">论文库</span><h2>参考文献</h2></div><span id="libraryCount" class="writing-count"></span></div>
+      <p class="writing-help">搜索并切换库内论文，点击“插入引用”会在正文光标处插入编号。编号按正文首次出现顺序自动调整。</p>
+      <label class="writing-search-label" for="referenceSearch">查找论文</label>
+      <input id="referenceSearch" type="search" placeholder="题名、作者或文件名" autocomplete="off">
+      <label class="writing-search-label" for="referencePaperSelect">选择论文</label>
+      <select id="referencePaperSelect" aria-label="选择论文库中的参考文献"></select>
+      <article id="selectedPaperCard" class="writing-paper-card" aria-live="polite"><p>选择论文查看书目信息。</p></article>
+      <button id="insertCitation" class="primary-button writing-insert-button" type="button" disabled>插入引用到正文</button>
+      <section class="writing-used-references"><div class="writing-used-heading"><h3>正文已引用</h3><span id="usedReferenceCount">0 篇</span></div><div id="usedReferences" class="writing-used-list"><p class="writing-empty">尚未插入引用。</p></div></section>
+      <p class="writing-local-note">草稿保存在当前浏览器。文末条目只依据论文库里已有的题名、作者、DOI 和 arXiv 信息生成。</p>
+    </aside>
+    <section class="writing-document-panel" aria-label="论文正文编辑区">
+      <div class="writing-editor-toolbar" role="toolbar" aria-label="论文格式工具">
+        <button type="button" data-command="bold" aria-label="加粗"><strong>B</strong></button>
+        <button type="button" data-command="italic" aria-label="斜体"><em>I</em></button>
+        <button type="button" data-command="formatBlock" data-value="h2">小标题</button>
+        <button type="button" data-command="insertUnorderedList">项目符号</button>
+        <button type="button" id="undoWriting" title="撤回（Ctrl/⌘+Z）">↶ 撤回</button>
+        <span class="writing-editor-hint">在正文中定位光标，再从左侧插入引用</span>
+      </div>
+      <article id="paperEditor" class="paper-editor" contenteditable="true" role="textbox" aria-label="正在写作的论文正文" aria-multiline="true" data-placeholder="从这里开始写作。点击左侧论文后插入引用，文中编号和文末参考文献会自动同步。"></article>
+      <section id="bibliographyPage" class="writing-bibliography-page" aria-label="自动生成的参考文献页">
+        <div class="writing-page-break-label"><span>自动分页</span><span>参考文献</span></div>
+        <h2>参考文献</h2>
+        <ol id="bibliographyList" class="writing-bibliography-list"><li class="writing-empty">正文插入引用后将在这里生成。</li></ol>
+      </section>
+    </section>
+  </main>
+  <script src="/assets/onboarding.js?v=fourth-category-1" defer></script>
+</body>
+</html>

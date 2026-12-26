@@ -2990,12 +2990,10 @@ body.drawer-open .paper-drawer {
 button.tool-result-card { cursor: pointer; }
 .tool-result-card strong, .tool-result-card span { display: block; margin-bottom: 8px; line-height: 1.7; }
 .tool-result-card span { font-size: 13px; color: #667085; white-space: pre-wrap; }
-.citation-graph { width: 100%; max-height: 380px; background: #f7f8fe; margin-top: 16px; border-radius: 12px; }
-.graph-node { cursor: pointer; }
 .outline-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 18px 0; }
 .outline-sections article { padding: 16px; background: #f8f9fd; border-radius: 10px; }
 .csv-figure { display: block; width: 100%; height: auto; margin-top: 16px; }
-#graphResult, #outlineResult, #chartResult { margin-top: 16px; line-height: 1.7; }
+#outlineResult, #chartResult { margin-top: 16px; line-height: 1.7; }
 @media (min-width: 1100px) { .paper-drawer { width: min(950px,92vw); } }
 @media (max-width: 850px) { .tool-grid, .outline-sections { grid-template-columns: 1fr; } }
 [hidden] { display: none !important; }

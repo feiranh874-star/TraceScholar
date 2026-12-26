@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from app import papers
-from app.library_tools import Selection, citation_graph, _pages
+from app.library_tools import Selection
 from app.retrieval import search_evidence, tokenize
 from app.models import RetrievalEvidenceRecord, SourceReference
 from app.research import _answer_with_evidence
@@ -40,7 +40,8 @@ class LiteratureReviewRequest(BaseModel):
 
 
 def _review_source_pages(metadata: dict) -> list[dict]:
-    pages = _pages(metadata)
+    pages = [papers._read_metadata(path) or {} for path in sorted(
+        (papers._papers_dir() / str(metadata['paper_id']) / 'pages').glob('*.json'))]
     selected = []
     seen = set()
     for page in pages[:2]:
@@ -242,7 +243,6 @@ def literature_review(body: LiteratureReviewRequest, request: Request):
 
 @router.post('/review')
 def review(body:Review,request:Request):
-    graph=citation_graph(Selection(paper_ids=body.paper_ids))
     evidence=[];timeline=[]
     for pid in body.paper_ids:
         metadata=papers._load_paper(pid)
@@ -259,8 +259,7 @@ def review(body:Review,request:Request):
         timeline.append({'paper_id':str(pid),'title':metadata.get('title') or metadata['filename'],
                          'arxiv_month':date,'future_work':candidates[:5]})
     timeline.sort(key=lambda p:p['arxiv_month'] or '9999')
-    rank=sorted(graph['nodes'],key=lambda n:n['pagerank'],reverse=True)
-    result={'topic':body.topic,'graph':graph,'central_papers':rank[:5],'timeline':timeline,
+    result={'topic':body.topic,'timeline':timeline,
             'evidence':[e.model_dump() for e in evidence], 'draft':None,
             'notice':'时间按 arXiv 标识月份估计，不是首次发表日期。Future Work 为原文候选；发现较新论文不等于旧问题已被解决，需逐条验证。'}
     if body.generate:

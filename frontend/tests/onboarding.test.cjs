@@ -7,7 +7,7 @@ const guide = fs.readFileSync(path.join(root, 'assets/onboarding.js'), 'utf8');
 const theme = fs.readFileSync(path.join(root, 'assets/onboarding.css'), 'utf8');
 
 test('optional guided tour is available on the app and each main feature page', () => {
-  for (const page of ['index.html', 'reader.html', 'notes.html', 'workbench.html', 'discover.html', 'workspace.html']) {
+  for (const page of ['index.html', 'reader.html', 'notes.html', 'workbench.html', 'discover.html', 'workspace.html', 'writing.html']) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
     assert.match(html, /onboarding\.js\?v=/, page + ' includes the guide');
     assert.match(html, /onboarding\.css\?v=/, page + ' includes the guide styling');
@@ -33,6 +33,7 @@ test('main walkthrough explains core navigation and new feature pages in order',
   assert.match(guide, /上一步/);
   assert.doesNotMatch(mainTour, /并排工作区/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /href="\/workbench"/);
+  assert.match(guide, /title: '论文写作指引'/);
 });
 
 test('sidebar typography and interface accents use the sage theme', () => {

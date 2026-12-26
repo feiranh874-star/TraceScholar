@@ -8,6 +8,7 @@
   }
   if (legacy === 'recommend') { location.replace('/?view=library'); return; }
   if (legacy === 'tracking') { location.replace('/discover'); return; }
+  if (legacy === 'graph') { location.replace('/workspace?tab=review&tool=review'); return; }
   if (legacy === 'code' || legacy === 'references') {
     const params = new URLSearchParams(location.search);
     const paper = params.get('paper');
@@ -25,8 +26,8 @@
     {id:'layout', name:'图表与公式识别', group:'阅读与核对', kind:'workspace', panel:'layout', control:'analyzePage', selection:'page', description:'选择论文和原始页码，对照原图查看表格、图片和公式。'},
     {id:'versions', name:'论文版本比较', group:'阅读与核对', kind:'workspace', panel:'versions', control:'compareVersions', selection:'none', description:'选择同一论文的两个版本，查看正文变化和来源页码。'},
     {id:'translation', name:'批量翻译', group:'阅读与核对', kind:'workspace', panel:'translation', control:'translateDocument', selection:'multi', description:'勾选多篇论文，核对各自总页数后，批量翻译指定页面或全文。'},
-    {id:'graph', name:'引用图谱', group:'研究与写作', kind:'home', control:'buildGraph', selection:'multi', description:'勾选论文，查看资料库中的真实引用关系。'},
-    {id:'outline', name:'研究提纲与初稿', group:'研究与写作', kind:'home', control:'planOutline', selection:'multi', description:'选择最多 8 篇论文，填写研究想法，整理有来源的提纲和初稿。'},
+    {id:'outline', name:'研究提纲与初稿', group:'研究与写作', kind:'home', control:'planOutline', selection:'multi', description:'独立生成有来源的研究提纲和初稿，按需调用模型扩写。'},
+    {id:'writing', name:'论文写作', group:'研究与写作', kind:'page', control:'paperEditor', selection:'none', description:'在独立写作区撰写论文，从论文库插入引用并自动维护文中编号和文末参考文献。'},
     {id:'agent', name:'分步研究助手', group:'研究与写作', kind:'workspace', panel:'agent', control:'runAgent', extra:['loadRuns'], selection:'multi', description:'勾选论文并提出问题，让助手分步查资料，查看执行记录与来源。'},
     {id:'review', name:'五步 SOP 文献综述', group:'研究与写作', kind:'workspace', panel:'review', control:'generateLiteratureReview', selection:'multi', description:'最多选择 10 篇或一个收藏夹。每篇单独生成完整五步 SOP，全部完成后再整理跨论文关系与总结合段。'},
     {id:'claim', name:'研究方向核对', group:'研究与写作', kind:'workspace', panel:'review', control:'collectClaim', selection:'multi', description:'用所选论文的原文证据核对研究方向，查看已有成果和不足。'},
@@ -38,7 +39,7 @@
     {id:'jobs', name:'后台任务', group:'资料与任务', kind:'workspace', panel:'jobs', control:'refreshJobs', selection:'none', description:'查看长任务进度，继续失败或中断的任务。'},
   ];
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const href = tool => tool.kind === 'home' ? '/?view=tools&tool='+tool.id : '/workspace?tab='+tool.panel+'&tool='+tool.id;
+  const href = tool => tool.kind === 'home' ? '/?view=tools&tool='+tool.id : tool.kind === 'page' ? '/'+tool.id : '/workspace?tab='+tool.panel+'&tool='+tool.id;
   function current() { const q=new URLSearchParams(location.search);return tools.find(t => t.id === (q.get('tool')|| (q.get('tab')==='translation'?'translation':null))); }
   function initSidebar() {
     const button=document.querySelector('[data-sidebar-collapse]');
@@ -87,16 +88,12 @@
   }
   function navigation() {
     const isWorkspace=location.pathname==='/workspace';
-    const isCompare=location.pathname==='/compare';
     const homePage=location.pathname==='/' && !document.body.classList.contains('has-tool-sidebar');
     const toolsAttribute=homePage?' data-view="tools"':'';
     const workspaceActive=isWorkspace?' is-active':'';
-    const comparisonActive=isCompare?' is-active':'';
     const workspaceCurrent=isWorkspace?' aria-current="page"':'';
-    const comparisonCurrent=isCompare?' aria-current="page"':'';
     return '<nav class="tools-navigation" aria-label="科研应用">'+
       '<a class="nav-item research-tools-link'+workspaceActive+'" href="/?view=tools"'+toolsAttribute+workspaceCurrent+'><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a>'+
-      '<a class="nav-item paper-comparison-link'+comparisonActive+'" href="/compare"'+comparisonCurrent+'><span class="nav-icon" aria-hidden="true">⇄</span>论文对比分析</a>'+
       '</nav>';
   }
   function mount() {
@@ -142,7 +139,7 @@
       document.getElementById('pageTitle').textContent=tool.name;
       document.title=tool.name+' · TraceScholar';
       const hint=host.querySelector('.tools-selection .tool-hint');
-      hint.textContent=tool.id==='outline'?'最多选择 8 篇。整理提纲不调用模型，扩写初稿按模型实际用量计费。':'最多选择 30 篇，构建库内引用关系，不调用模型。';
+      hint.textContent=tool.id==='outline'?'最多选择 8 篇。整理提纲不调用模型，扩写初稿按模型实际用量计费。':'请按当前工具说明选择论文并开始操作。';
     }
   }
   function applyWorkspace(tool=current()) {

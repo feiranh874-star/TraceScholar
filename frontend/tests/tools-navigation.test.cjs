@@ -16,25 +16,25 @@ function load(query='', replace=()=>{}){
 test('all tools have unique independently addressable pages and real controls',()=>{
  const {api}=load();const ids=api.tools.map(t=>t.id);
  assert.equal(new Set(ids).size,14);
- for(const id of ['online','recommend','tracking','code','references']) assert.ok(!ids.includes(id));
+ for(const id of ['online','recommend','tracking','code','references','graph']) assert.ok(!ids.includes(id));
  for(const tool of api.tools){
-  const html=tool.kind==='home'?home:workspace;
+  const html=tool.kind==='home'?home:tool.kind==='page'?fs.readFileSync(__dirname+'/../writing.html','utf8'):workspace;
   assert.ok(html.includes('id="'+tool.control+'"'),tool.id+' control exists');
   const url=new URL(api.href(tool),'https://example.test');
-  assert.equal(url.searchParams.get('tool'),tool.id);
+  if(tool.kind==='page')assert.equal(url.pathname,'/writing');else assert.equal(url.searchParams.get('tool'),tool.id);
   if(tool.kind==='workspace')assert.ok(html.includes('data-panel="'+tool.panel+'"'));
  }
 });
-test('sidebar keeps research tools and comparison under research applications',()=>{
- for(const query of ['', '?view=tools', '?tool=graph', '?tool=translation']){
+test('sidebar keeps a single research-tools entry under research applications',()=>{
+ for(const query of ['', '?view=tools', '?tool=translation']){
   const h=load(query),host=cell();
   h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
   h.api.mount();
-  assert.equal((host.innerHTML.match(/<a /g)||[]).length,2);
+  assert.equal((host.innerHTML.match(/<a /g)||[]).length,1);
   assert.ok(host.innerHTML.includes('href="/?view=tools"'));
   assert.ok(host.innerHTML.includes('研究工具'));
-  assert.ok(host.innerHTML.includes('href="/compare"'));
-  assert.ok(host.innerHTML.includes('论文对比分析'));
+  assert.ok(!host.innerHTML.includes('href="/compare"'));
+  assert.ok(!host.innerHTML.includes('论文对比分析'));
   assert.ok(!host.innerHTML.includes('<details'));
   assert.ok(!host.innerHTML.includes('<summary'));
   assert.ok(!host.innerHTML.includes('target="_blank"'));
@@ -78,18 +78,26 @@ test('legacy URLs remain unfocused instead of hiding their original controls',()
  const h=load('?tab=discovery');assert.equal(h.api.applyWorkspace(),false);
 });
 
-test('removed paper tools redirect old links to their replacement pages',()=>{
+test('removed research tools redirect old links to their replacement pages',()=>{
  for(const [query,destination] of [
   ['?tool=online&query=Graph+Neural+Networks','/discover?mode=exact&query=Graph%20Neural%20Networks'],
   ['?tool=recommend','/?view=library'],
   ['?tool=tracking','/discover'],
   ['?tool=code','/?view=library'],
   ['?tool=references','/?view=library'],
+  ['?tool=graph','/workspace?tab=review&tool=review'],
   ['?tool=code&paper=paper-7&page=4','/reader/paper-7?page=4&tool=code'],
   ['?tool=references&paper=paper-8&page=2','/reader/paper-8?page=2&tool=citations']
  ]){
   let redirected='';load(query,value=>{redirected=value;});assert.equal(redirected,destination);
  }
+});
+
+test('paper writing is a standalone tool and the five-step review remains in the catalog',()=>{
+ const {api}=load();
+ assert.equal(api.href(api.tools.find(tool=>tool.id==='writing')),'/writing');
+ assert.equal(api.tools.find(tool=>tool.id==='review').name,'五步 SOP 文献综述');
+ assert.equal(api.tools.find(tool=>tool.id==='outline').name,'研究提纲与初稿');
 });
 
 test('the old evidence-search navigation route returns to the paper library',()=>{

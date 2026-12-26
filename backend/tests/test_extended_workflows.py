@@ -119,6 +119,7 @@ def test_diagram_and_future_work_sources(client):
     p=upload(client,'1 Introduction\nAttention models support reliable research and measurements.\nFuture work will test longer sequences and more languages.')
     r=client.post('/api/library/review',json={'paper_ids':[p['paper_id']],'topic':'attention','generate':False}).json()
     assert r['timeline'][0]['future_work'][0]['source']['paper_id']==p['paper_id'] and r['draft'] is None
+    assert 'graph' not in r and 'central_papers' not in r
     d=client.post('/api/library/diagram',json={'title':'Test','nodes':['Input','Evaluate'],'edges':[[0,1]]}).json();assert 'N0 --> N1' in d['mermaid']
     assert client.post('/api/library/diagram',json={'title':'Test','nodes':['Input','Evaluate'],'edges':[[0,4]]}).status_code==422
 

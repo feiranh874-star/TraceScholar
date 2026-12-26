@@ -234,17 +234,9 @@ def test_native_pdf_and_translation_anchor_validation(client,monkeypatch):
     monkeypatch.setattr(reading,'complete_messages',fail)
     assert client.post(f'/api/papers/{pid}/translate',json={'page':1,'text':text}).status_code==504
 
-def test_graph_edges_require_bibliography_evidence_not_body_mentions(client):
-    a=upload(client,'Attention Models',['Abstract\nAttention models provide useful neural research representations.'])
-    b=upload(client,'Transfer Learning For Vision',['This body discusses Attention Models but is not a reference.',
-        'References\n[1] Alice Example. Attention Models. 2020.\n[2] Other Authors. Other Study.'])
-    c=upload(client,'Biology And Soil Research',['Attention Models is mentioned here. This is plain body text only.'])
-    graph=client.post('/api/library/graph',json={'paper_ids':[a['paper_id'],b['paper_id'],c['paper_id']]}).json()
-    assert len(graph['edges'])==1
-    assert graph['edges'][0]['source']==b['paper_id'] and graph['edges'][0]['target']==a['paper_id']
-    assert graph['edges'][0]['page']==2
-    assert max(graph['nodes'],key=lambda n:n['pagerank'])['id']==a['paper_id']
-    assert abs(sum(n['pagerank'] for n in graph['nodes'])-1)<.00001
+def test_removed_citation_graph_endpoint_is_not_available(client):
+    assert client.post('/api/library/graph',json={'paper_ids':[]}).status_code==404
+
 
 def test_recommendation_explains_shared_terms_and_outline_uses_real_sources(client):
     a=upload(client,'Attention Learning Models',['Abstract\nAttention learning models are useful for sequence research.'])
@@ -281,7 +273,6 @@ def test_external_search_parse_import_and_url_restrictions(client,monkeypatch):
     monkeypatch.setattr(discovery,'fetch',lambda *args:payload)
     assert client.post('/api/library/import',json={'arxiv_id':'1706.03762v7'}).status_code==201
     assert client.post('/api/library/import',json={'arxiv_id':'http://127.0.0.1/private'}).status_code==422
-    assert client.post('/api/library/graph',json={'paper_ids':['../../outside']}).status_code==422
 
 
 @pytest.mark.parametrize('failure, expected', [

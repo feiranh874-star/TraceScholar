@@ -923,7 +923,7 @@
       clearAnswer();
       elements.evidenceResults.innerHTML = '<div class="evidence-empty">论文库已更新，请重新检索。</div>';
       elements.evidenceCount.textContent = "等待检索";
-      ["graphResult", "outlineResult"].forEach(id => { byId(id).textContent = "论文库已更新，请重新生成。"; });
+      ["outlineResult"].forEach(id => { byId(id).textContent = "论文库已更新，请重新生成。"; });
       renderToolPapers();
       renderAll();
       await loadPapers({ quiet: true });
@@ -990,26 +990,6 @@
     finally { button.disabled = false; }
   }
 
-  async function buildCitationGraph() {
-    return runTool("buildGraph", "graphResult", async output => {
-      const graph = await toolRequest("/api/library/graph", { paper_ids: toolPaperIds() });
-      const positions = new Map(graph.nodes.map((n, i) => {
-        const angle = 2 * Math.PI * i / graph.nodes.length - Math.PI / 2;
-        return [n.id, { x: 250 + 175 * Math.cos(angle), y: 210 + 155 * Math.sin(angle) }];
-      }));
-      const lines = graph.edges.map(e => {
-        const a = positions.get(e.source), b = positions.get(e.target);
-        return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#b7bfdc" stroke-width="2" marker-end="url(#arrow)" />`;
-      }).join("");
-      const nodes = graph.nodes.map((n, i) => {
-        const { x, y } = positions.get(n.id);
-        return `<g class="graph-node" role="button" tabindex="0" data-paper-id="${escapeHtml(n.id)}" aria-label="${escapeHtml(n.title)}"><title>${escapeHtml(n.title)}</title><circle cx="${x}" cy="${y}" r="23" fill="#5965d8" stroke="white" stroke-width="3"/><text x="${x}" y="${y + 5}" fill="white" text-anchor="middle">${i + 1}</text></g>`;
-      }).join("");
-      output.innerHTML = `<svg class="citation-graph" viewBox="0 0 500 420" aria-label="当前论文引用子图"><defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="24" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8" fill="#a5afce"/></marker></defs>${lines}${nodes}</svg><p class="tool-hint">${escapeHtml(graph.scope)}</p><div class="tool-result-list">${graph.nodes.map((n, i) => `<button class="tool-result-card" data-paper-id="${escapeHtml(n.id)}"><strong>${i + 1}. ${escapeHtml(n.title)}</strong><small>入边 ${n.incoming} · PageRank ${n.pagerank}</small></button>`).join("")}</div>${graph.edges.length ? `<details><summary>核对引用边及原文（${graph.edges.length}）</summary>${graph.edges.map(e => `<button class="tool-result-card" data-evidence-paper="${escapeHtml(e.source)}" data-evidence-page="${e.page}"><strong>第 ${e.page} 页参考文献 → ${escapeHtml(graph.nodes.find(n => n.id === e.target).title)}</strong><span>${escapeHtml(e.evidence)}</span></button>`).join("")}</details>` : '<p>当前没有核验到库内引用边。可选择存在引用关系的论文再试；系统不会补造连线。</p>'}<button class="text-button" id="downloadGraph">下载图谱 JSON</button>`;
-      byId("downloadGraph").onclick = () => downloadText(JSON.stringify(graph, null, 2), "citation-graph.json", "application/json");
-    });
-  }
-
   async function createResearchOutline(generate) {
     if (!validateText("outlineIdea", "outlineError")) return;
     return runTool(generate ? "draftOutline" : "planOutline", "outlineResult", async output => {
@@ -1040,7 +1020,6 @@
   }
 
   function bindEvents() {
-    byId("buildGraph").addEventListener("click", buildCitationGraph);
     byId("planOutline").addEventListener("click", () => createResearchOutline(false));
     byId("draftOutline").addEventListener("click", () => createResearchOutline(true));
     byId("chartForm").addEventListener("submit", buildCsvChart);

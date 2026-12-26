@@ -18,7 +18,7 @@
         { target: '[data-guide="efficiency-group"]', title: '效率工具', text: '这一组是笔记、并排阅读和论文发现。每个功能页右下角也有自己的简短指引。' },
         { target: 'a[href="/notes"]', title: '研究笔记', text: '写读书笔记，插入图片和论文链接，可导出为 PDF、Markdown 或 Word。笔记保存在当前浏览器。' },
         { target: 'a[href="/discover"]', title: '论文发现', text: '按主题搜索，或用题名、arXiv 编号和链接精准查找。其他来源会显示书目信息线索；导入前请核对题名和作者。' },
-        { target: '.research-tools-link', title: '研究工具目录', text: '研究工具和论文对比分析统一放在科研应用里。每张工具卡片说明用途，点击后可进入对应页面。' },
+        { target: '.research-tools-link', title: '研究工具目录', text: '按用途打开研究工具。这里保留文献综述和写作等独立工作区。' },
         { target: '#librarySearch', title: '论文库搜索', text: '在论文库中按题名、摘要、作者、分类关键词或备注搜索，结果按匹配度排序。', before: () => visit('library') },
         { target: '#view-tools [data-tools-catalog] .tool-catalog-card', title: '按任务选择工具', text: '工具按查找整理、阅读核对、研究写作等类别排列。先看卡片的用途说明，再进入工具。', before: revealCatalog }
       ]
@@ -68,6 +68,16 @@
         { target: '.workspace-selection', title: '选择研究资料', text: '按工具需要选择一篇或多篇已入库论文。部分任务还需要指定页码。' },
         { target: '.workspace-panel.is-active .workspace-card:not([hidden])', title: '按页面提示操作', text: '每张卡片说明要提供什么资料、点击哪个按钮以及结果在哪里显示。先从当前页面可见的功能开始。' },
         { target: '.workspace-panel.is-active button.primary-button:not([hidden])', title: '运行当前任务', text: '点击任务按钮后，在按钮下方查看结果。涉及模型的操作可能产生 API 费用，页面会标出说明。' }
+      ]
+    },
+    '/writing': {
+      title: '论文写作指引',
+      steps: [
+        { target: '#referencePaperSelect', title: '选择论文库文献', text: '搜索题名或作者，再从列表切换当前参考文献。' },
+        { target: '#paperEditor', title: '撰写正文', text: '在右侧编辑论文。先把光标放在引用位置，再从左侧插入当前文献。' },
+        { target: '#insertCitation', title: '插入并维护引用编号', text: '正文里的编号按首次出现顺序自动生成。移动或删除引用后，编号和文末列表会同步更新。' },
+        { target: '#bibliographyPage', title: '自动参考文献页', text: '引用条目会自动排到独立分页。导出 Word 会把参考文献放在正文后的新页。' },
+        { target: '#exportWord', title: '导出 Word', text: '草稿自动保存到当前浏览器。导出 Word 后可继续在 Word 中排版和提交。' }
       ]
     }
   };

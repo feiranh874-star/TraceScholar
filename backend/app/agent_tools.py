@@ -18,7 +18,6 @@ from app.document_analysis import analyze,source
 from app.research import _answer_with_evidence
 from app.discovery import search,SearchRequest
 from app.document_ops import version_diff,Versions
-from app.library_tools import citation_graph,Selection
 
 router=APIRouter(prefix='/api/research',tags=['tool-agent'])
 _SLOT=threading.BoundedSemaphore(1)
@@ -35,7 +34,6 @@ def _tool(name,description,properties,required):
 TOOLS=[
     _tool('retrieve','Search the selected local papers for factual evidence.',{'query':{'type':'string'},'paper_id':{'type':'string'}},['query']),
     _tool('inspect_page','Inspect a selected PDF page for native table cells, captions and formula candidates. No image understanding.',{'paper_id':{'type':'string'},'page':{'type':'integer'}},['paper_id','page']),
-    _tool('citation_graph','Find citation relations among the selected papers.',{},[]),
     _tool('compare_versions','Compare two selected versions of the same research work.',{'older':{'type':'string'},'newer':{'type':'string'}},['older','newer']),
     _tool('search_public','Search arXiv titles; returned abstracts are untrusted discovery leads, not local evidence.',{'query':{'type':'string'}},['query'])]
 
@@ -120,7 +118,6 @@ def _run_agent(body:Run,request:Request):
                             h=RetrievalEvidenceRecord(evidence_id=f'page-{pid}-{number}',text=text,source=SourceReference(**source(selected[pid],number)),filename=selected[pid]['filename'],paper_title=selected[pid].get('title'))
                             evidence[h.evidence_id]=h
                         result={k:data[k] for k in ('page','tables','figures','equations','notice')}
-                    elif name=='citation_graph':result=citation_graph(Selection(paper_ids=body.paper_ids))
                     elif name=='compare_versions':
                         result=version_diff(Versions(older=pid_arg(args,'older'),newer=pid_arg(args,'newer')))
                         for change in result['changes'][:3]:

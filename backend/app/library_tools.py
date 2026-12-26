@@ -1,4 +1,4 @@
-"""Evidence-backed citation graph, lexical recommendations and outline planning."""
+"""Library recommendations and source-backed outline planning."""
 from __future__ import annotations
 import math
 import re
@@ -30,64 +30,6 @@ class OutlineRequest(Selection):
 def _selected(ids):
     return [papers._load_paper(uuid.UUID(str(pid))) for pid in ids]
 
-
-def _pages(metadata):
-    return [papers._read_metadata(p) or {} for p in sorted(
-        (papers._papers_dir()/metadata['paper_id']/'pages').glob('*.json'))]
-
-
-def _reference_pages(metadata):
-    active = False
-    result = []
-    for page in _pages(metadata):
-        text = page.get('text', '')
-        match = re.search(r'(?:^|\n)\s*(?:\d+[. ]+)?(?:References|Bibliography)\s*\n', text, re.I)
-        if match: active = True; text = text[match.end():]
-        if active:
-            stop = re.search(r'(?:^|\n)\s*(?:[A-Z][. ]+)?Appendix(?:\s|$)',text)
-            if stop: text = text[:stop.start()]
-            result.append({'page': page['page'], 'text': text})
-            if stop: break
-    return result
-
-
-def _compact(text):
-    return re.sub(r'[^a-z0-9\u3400-\u9fff]', '', text.casefold())
-
-
-@router.post('/graph')
-def citation_graph(body: Selection):
-    metadata = _selected(body.paper_ids)
-    nodes = [{'id': m['paper_id'], 'title': m.get('title') or m['filename'],
-              'version': m.get('version_label'), 'incoming': 0, 'pagerank': 0.0} for m in metadata]
-    edges = []
-    for source in metadata:
-        references = _reference_pages(source)
-        for target in metadata:
-            if source['work_id'] == target['work_id']: continue
-            title = target.get('title') or ''
-            if len(title)<10 or len(title.split())<2: continue
-            for entry in references:
-                if _compact(title) in _compact(entry['text']):
-                    # Keep the actual matching bibliography page as the evidence anchor.
-                    text = entry['text']
-                    lines = text.splitlines()
-                    best = next((i for i in range(len(lines)) if _compact(title) in _compact(' '.join(lines[i:i+5]))),0)
-                    edges.append({'source': source['paper_id'], 'target': target['paper_id'],
-                                  'page': entry['page'], 'evidence': '\n'.join(lines[best:best+6])[:1400],
-                                  'method': 'bibliography_title_match'})
-                    break
-    ranks = {n['id']:1/len(nodes) for n in nodes}
-    outgoing=Counter(e['source'] for e in edges)
-    incoming=Counter(e['target'] for e in edges)
-    for _ in range(40):
-        dangling = sum(value for key,value in ranks.items() if not outgoing[key])
-        new = {key:(.15+.85*dangling)/len(nodes) for key in ranks}
-        for edge in edges: new[edge['target']] += .85*ranks[edge['source']]/outgoing[edge['source']]
-        ranks=new
-    for node in nodes: node.update(pagerank=round(ranks[node['id']],6),incoming=incoming[node['id']])
-    return {'nodes': nodes,'edges': edges,'scope': '当前所选文献子图；未匹配不代表不存在引用。中心性不是领域公认影响力。',
-            'method': '参考文献区题名匹配 + PageRank(d=0.85)，不生成模型猜测边'}
 
 
 @router.get('/recommendations/{paper_id}')

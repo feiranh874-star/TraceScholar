@@ -16,8 +16,8 @@ def test_home_serves_chinese_workspace():
     # Secondary research links are mounted from the shared navigation module.
     navigation = client.get("/assets/tools-nav.js")
     assert navigation.status_code == 200
-    assert "证据检索" in navigation.text
-    assert "论文对比分析" in navigation.text
+    assert "证据检索" not in navigation.text
+    assert "论文对比分析" not in navigation.text
     assert "researchForm" in response.text
     assert "researchAnswer" in response.text
     assert "answerResult" in response.text
@@ -47,6 +47,17 @@ def test_notes_word_exporter_is_bundled_locally():
     assert 'data-export-format="docx"' in page.text
     assert exporter.status_code == 200
     assert "javascript" in exporter.headers["content-type"]
+
+
+def test_writing_workspace_and_word_exporter_are_available():
+    page = client.get('/writing')
+    exporter = client.get('/assets/vendor/notes/docx.umd.js')
+    assert page.status_code == 200
+    assert 'id="referencePaperSelect"' in page.text
+    assert 'id="paperEditor"' in page.text
+    assert 'id="bibliographyPage"' in page.text
+    assert '导出 Word' in page.text
+    assert exporter.status_code == 200
 
 
 def test_developer_docs_remain_available():
@@ -93,7 +104,7 @@ def test_guided_paper_comparison_has_a_dedicated_sidebar_page_and_api():
     assert '论文对比分析' in page.text
     assert 'dimensionOptions' in page.text
     assert '证据链路' in page.text
-    assert 'href="/compare"' in tools_nav.text
+    assert 'href="/compare"' not in tools_nav.text
     assert '/api/research/comparison-map' in api['paths']
 
 
