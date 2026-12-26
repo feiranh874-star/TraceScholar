@@ -1,4 +1,4 @@
-"""Source-backed reviews, future-work evidence timelines and explicit diagram scripts."""
+"""Source-backed reviews and future-work evidence timelines."""
 from __future__ import annotations
 import json
 import re
@@ -349,21 +349,6 @@ def review(body:Review,request:Request):
         result['draft']=_answer_with_evidence('围绕主题“'+body.topic+'”生成简短文献综述，按研究方法、已报告结果、局限和待验证方向组织。'
               '不要宣称某想法无人研究，不把 PageRank 当作领域公认地位。',evidence,len(evidence),request.app.state.settings).model_dump()
     return result
-
-class Diagram(BaseModel):
-    title:str=Field(min_length=2,max_length=150)
-    nodes:list[str]=Field(min_length=2,max_length=20)
-    edges:list[tuple[int,int]]=Field(max_length=60)
-
-@router.post('/diagram')
-def diagram(body:Diagram):
-    if any(not n.strip() or len(n)>120 for n in body.nodes):raise HTTPException(422,'节点名称需为 1–120 字符。')
-    if any(a<0 or b<0 or a>=len(body.nodes) or b>=len(body.nodes) for a,b in body.edges):raise HTTPException(422,'连线引用了不存在的节点。')
-    import json
-    clean=lambda value:re.sub(r'[\[\]{}<>"`\\\r\n]',' ',value).strip()
-    mermaid='flowchart LR\n'+'\n'.join(f'  N{i}["{clean(n)}"]' for i,n in enumerate(body.nodes))+'\n'+'\n'.join(f'  N{a} --> N{b}' for a,b in body.edges)
-    dot='digraph Research {\n'+'\n'.join(' N'+str(i)+' [label='+json.dumps(n,ensure_ascii=False)+'];' for i,n in enumerate(body.nodes))+'\n'+'\n'.join(f' N{a} -> N{b};' for a,b in body.edges)+'\n}'
-    return {'title':body.title,'mermaid':mermaid,'graphviz':dot,'notice':'按照你提供的节点与连接生成；是待验证设计，不是已完成实验。脚本仅下载，不在服务端执行。'}
 
 @router.get('/reference-context/{paper_id}')
 def reference_context(paper_id:uuid.UUID):

@@ -2,7 +2,7 @@
   "use strict";
 
   const viewLabels = {
-    tools: { eyebrow: "有来源的研究辅助", title: "研究工具" },
+    tools: { eyebrow: "科研应用", title: "实验数据绘图" },
     overview: { eyebrow: "研究资料总览", title: "科研工作台" },
     library: { eyebrow: "可信科研知识库", title: "论文库" },
     import: { eyebrow: "PDF 解析入库", title: "导入论文" },
@@ -393,7 +393,7 @@
         return `
           <tr>
             ${paperTableCells(paper)}
-            <td><div class="library-row-actions"><button class="open-paper-button" type="button" data-organize-paper="${escapeHtml(paper.paper_id)}">整理</button><button class="open-paper-button" type="button" data-paper-id="${escapeHtml(paper.paper_id)}" aria-label="查看 ${escapeHtml(paperTitle(paper))}">查看</button>${window.TraceLibrary?.hasFolder() ? `<button class="open-paper-button" type="button" data-remove-collection-paper="${escapeHtml(paper.paper_id)}" aria-label="移出当前收藏夹">移出</button>` : `<button class="delete-paper-button" type="button" data-delete-paper="${escapeHtml(paper.paper_id)}" aria-label="永久删除 ${escapeHtml(paperTitle(paper))}"${state.deletingPaperId ? " disabled" : ""}>${state.deletingPaperId === paper.paper_id ? "删除中…" : "删除"}</button>`}</div></td>
+            <td><div class="library-row-actions"><button class="open-paper-button" type="button" data-paper-id="${escapeHtml(paper.paper_id)}" aria-label="查看 ${escapeHtml(paperTitle(paper))}">查看</button><details class="library-more-menu"><summary aria-label="${escapeHtml(paperTitle(paper))} 更多操作" title="更多操作">···</summary><div class="library-more-popover"><button type="button" data-organize-paper="${escapeHtml(paper.paper_id)}">收藏与备注</button><button type="button" data-library-action="edit" data-action-paper="${escapeHtml(paper.paper_id)}">编辑论文信息</button><button type="button" data-library-action="reparse" data-action-paper="${escapeHtml(paper.paper_id)}">重新解析</button><button type="button" data-library-action="versions" data-action-paper="${escapeHtml(paper.paper_id)}">版本管理</button>${window.TraceLibrary?.hasFolder() ? `<button type="button" data-remove-collection-paper="${escapeHtml(paper.paper_id)}">移出当前收藏夹</button>` : `<button class="delete-paper-button" type="button" data-delete-paper="${escapeHtml(paper.paper_id)}"${state.deletingPaperId ? " disabled" : ""}>${state.deletingPaperId === paper.paper_id ? "删除中…" : "删除论文"}</button>`}</div></details></div></td>
           </tr>
         `;
       })
@@ -935,6 +935,120 @@
     }
   }
 
+  function openPaperMetadata(paperId) {
+    const paper = state.papers.find(item => item.paper_id === paperId);
+    if (!paper) return;
+    const dialog = document.createElement("dialog");
+    dialog.className = "paper-action-dialog";
+    dialog.innerHTML = `<form><header><div><span class="section-kicker">论文库管理</span><h2>编辑论文信息</h2></div><button type="button" class="text-button" data-close aria-label="关闭">×</button></header><label>标题<input name="title" required maxlength="500" value="${escapeHtml(paper.title || paper.filename || "")}"></label><label>作者（每行一位）<textarea name="authors" rows="4">${escapeHtml((paper.authors || String(paper.author || "").split(/[,;，；\n]+/)).join("\n"))}</textarea></label><label>摘要<textarea name="abstract" rows="7" maxlength="16000">${escapeHtml(paper.abstract || "")}</textarea></label><p class="paper-action-error" role="alert"></p><footer><button type="button" class="secondary-button" data-close>取消</button><button type="submit" class="primary-button">保存信息</button></footer></form>`;
+    document.body.append(dialog);
+    dialog.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", () => dialog.close()));
+    dialog.addEventListener("close", () => dialog.remove());
+    dialog.querySelector("form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector('[type="submit"]');
+      const error = form.querySelector("[role=alert]");
+      const body = {
+        title: form.elements.title.value.trim(),
+        authors: form.elements.authors.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean),
+        abstract: form.elements.abstract.value
+      };
+      if (!body.title) { error.textContent = "标题不能为空。"; form.elements.title.focus(); return; }
+      submit.disabled = true;
+      error.textContent = "";
+      try {
+        const response = await fetch(`/api/papers/${encodeURIComponent(paperId)}`, {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        if (!response.ok) throw await responseError(response);
+        await loadPapers({quiet:true});
+        dialog.close();
+        showToast("论文信息已更新。", "success");
+      } catch (reason) {
+        error.textContent = friendlyError(reason, "保存论文信息失败，请稍后重试。");
+      } finally { submit.disabled = false; }
+    });
+    dialog.showModal();
+  }
+
+  async function startPaperReparse(paperId) {
+    const paper = state.papers.find(item => item.paper_id === paperId);
+    if (!paper) return;
+    try {
+      const response = await fetch(`/api/papers/${encodeURIComponent(paperId)}/rebuild`, {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      if (!response.ok) throw await responseError(response);
+      await response.json();
+      showToast("已启动重新解析，可从右上角任务入口查看进度。", "success");
+    } catch (reason) { showToast(friendlyError(reason, "无法启动重新解析。"), "error"); }
+  }
+
+  function paperVersionName(paper) {
+    return `${paperTitle(paper)}${paper.version_label ? ` · ${paper.version_label}` : ""}${paper.archived ? " · 已归档" : " · 论文库"}`;
+  }
+
+  function openPaperVersionManager(paperId) {
+    const paper = state.papers.find(item => item.paper_id === paperId);
+    if (!paper) return;
+    const dialog = document.createElement("dialog");
+    dialog.className = "paper-action-dialog paper-version-dialog";
+    dialog.innerHTML = `<header><div><span class="section-kicker">论文库管理</span><h2>版本管理</h2><p>${escapeHtml(paperTitle(paper))}</p></div><button type="button" class="text-button" data-close aria-label="关闭">×</button></header><section class="paper-version-section"><h3>比较版本差异</h3><div class="paper-version-selectors"><label>对照版本<select data-version-older></select></label><label>比较版本<select data-version-newer></select></label><button type="button" class="primary-button" data-version-compare>比较版本</button></div><div class="paper-version-result" data-version-result aria-live="polite"></div></section><section class="paper-version-section"><h3>历史版本与归档</h3><div data-version-list><p>正在读取版本…</p></div></section>`;
+    document.body.append(dialog);
+    dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+    const olderSelect = dialog.querySelector("[data-version-older]");
+    const newerSelect = dialog.querySelector("[data-version-newer]");
+    const versionList = dialog.querySelector("[data-version-list]");
+    const result = dialog.querySelector("[data-version-result]");
+    let versions = [];
+    const openVersion = (id, page = 1) => `/reader/${encodeURIComponent(id)}?page=${encodeURIComponent(page)}&from=library`;
+    const renderVersions = () => {
+      const active = state.papers.filter(item => paper.work_id ? item.work_id === paper.work_id : item.paper_id === paperId);
+      const archived = versions.filter(item => item.archived && (paper.work_id ? item.work_id === paper.work_id : item.paper_id === paperId));
+      const allVersions = [...active, ...archived].sort((a, b) => String(a.version_label || "").localeCompare(String(b.version_label || ""), "en", {numeric:true}) || String(a.created_at || "").localeCompare(String(b.created_at || "")));
+      olderSelect.innerHTML = allVersions.map(item => `<option value="${escapeHtml(item.paper_id)}">${escapeHtml(paperVersionName(item))}</option>`).join("");
+      newerSelect.innerHTML = olderSelect.innerHTML;
+      if (allVersions.length > 1) { olderSelect.value = allVersions[0].paper_id; newerSelect.value = allVersions[allVersions.length - 1].paper_id; }
+      dialog.querySelector("[data-version-compare]").disabled = allVersions.length < 2;
+      versionList.innerHTML = `<h4>当前版本</h4>${active.map(item => `<article class="paper-version-row"><div><strong>${escapeHtml(paperVersionName(item))}</strong><small>${escapeHtml(item.filename || "")}</small></div><a href="${openVersion(item.paper_id)}" target="_blank" rel="noopener">打开原文 ↗</a></article>`).join("") || '<p>没有可用的当前版本。</p>'}<h4>已归档版本</h4>${archived.map(item => `<article class="paper-version-row"><div><strong>${escapeHtml(paperVersionName(item))}</strong><small>${escapeHtml(item.filename || "")}</small></div><button type="button" class="secondary-button" data-restore-paper="${escapeHtml(item.paper_id)}">恢复到论文库</button></article>`).join("") || '<p>没有已归档的历史版本。</p>'}`;
+    };
+    async function refreshVersions() {
+      try {
+        const response = await fetch("/api/library/archives", {cache:"no-store"});
+        if (!response.ok) throw await responseError(response);
+        versions = (await response.json()).items || [];
+        renderVersions();
+      } catch (reason) { versionList.innerHTML = `<p class="paper-action-error">${escapeHtml(friendlyError(reason, "版本读取失败。"))}</p>`; }
+    }
+    dialog.querySelector("[data-version-compare]").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      if (!olderSelect.value || !newerSelect.value || olderSelect.value === newerSelect.value) { result.innerHTML = '<p class="paper-action-error">请选择同一篇论文的两个不同版本。</p>'; return; }
+      button.disabled = true; result.textContent = "正在比较版本…";
+      try {
+        const response = await fetch("/api/library/version-diff", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({older:olderSelect.value,newer:newerSelect.value})});
+        if (!response.ok) throw await responseError(response);
+        const data = await response.json();
+        const labels = {replace:"修改",insert:"新增",delete:"删除"};
+        const changes = (data.changes || []).slice(0, 24).map((change, index) => `<article class="paper-version-change"><strong>变化 ${index + 1} · ${labels[change.kind] || "变化"}</strong><div class="paper-version-columns"><div><b>对照版本</b>${(change.before || []).map(item => `<p><a href="${openVersion(data.older.paper_id, item.page)}" target="_blank" rel="noopener">第 ${item.page} 页 ↗</a> ${escapeHtml(item.text)}</p>`).join("") || '<p>无对应片段</p>'}</div><div><b>比较版本</b>${(change.after || []).map(item => `<p><a href="${openVersion(data.newer.paper_id, item.page)}" target="_blank" rel="noopener">第 ${item.page} 页 ↗</a> ${escapeHtml(item.text)}</p>`).join("") || '<p>无对应片段</p>'}</div></div></article>`).join("");
+        result.innerHTML = `<p>${escapeHtml(data.notice || "版本差异已生成。")}</p><p>修改 ${data.counts?.replace || 0} 处 · 新增 ${data.counts?.insert || 0} 处 · 删除 ${data.counts?.delete || 0} 处</p><p>新增章节：${escapeHtml((data.added_sections || []).join("、") || "无")}；移除章节：${escapeHtml((data.removed_sections || []).join("、") || "无")}</p>${changes || '<p>没有发现明显的正文段落差异。</p>'}${(data.changes || []).length > 24 ? `<p>另有 ${(data.changes || []).length - 24} 组变化未在此展开。</p>` : ""}`;
+      } catch (reason) { result.innerHTML = `<p class="paper-action-error">${escapeHtml(friendlyError(reason, "版本比较失败。"))}</p>`; }
+      finally { button.disabled = false; }
+    });
+    dialog.addEventListener("click", async event => {
+      const button = event.target.closest("[data-restore-paper]");
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/papers/${encodeURIComponent(button.dataset.restorePaper)}/restore`, {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+        if (!response.ok) throw await responseError(response);
+        await loadPapers({quiet:true});
+        await refreshVersions();
+        showToast("历史版本已恢复到论文库。", "success");
+      } catch (reason) { showToast(friendlyError(reason, "恢复版本失败。"), "error"); }
+      finally { button.disabled = false; }
+    });
+    dialog.showModal();
+    refreshVersions();
+  }
+
   function openPaper(paperId, trigger = null, initialPage = 1) {
     const page = Math.max(1, Math.trunc(Number(initialPage)) || 1);
     const query = new URLSearchParams({ page: String(page), from: state.activeView });
@@ -1063,6 +1177,15 @@
     });
 
     document.addEventListener("click", (event) => {
+      const libraryAction = event.target.closest("[data-library-action]");
+      if (libraryAction) {
+        libraryAction.closest(".library-more-menu")?.removeAttribute("open");
+        const paperId = libraryAction.dataset.actionPaper;
+        if (libraryAction.dataset.libraryAction === "edit") openPaperMetadata(paperId);
+        if (libraryAction.dataset.libraryAction === "reparse") startPaperReparse(paperId);
+        if (libraryAction.dataset.libraryAction === "versions") openPaperVersionManager(paperId);
+        return;
+      }
       const pageButton = event.target.closest("[data-library-page]");
       if (pageButton && !pageButton.disabled) {
         state.libraryPage = Number(pageButton.dataset.libraryPage);

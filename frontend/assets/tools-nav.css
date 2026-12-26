@@ -17,10 +17,10 @@
 .tools-navigation { display:grid;gap:3px; }
 .tools-navigation .nav-item { min-height:43px;text-decoration:none; }
 .tools-navigation .nav-icon svg { fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
-.tools-navigation .paper-comparison-link { margin-top:0; }
+.global-task-navigation { margin:8px 0 0;padding-top:9px;border-top:1px solid rgb(255 255 255 / 9%); }
+.nav-optional { margin-left:auto;padding:2px 7px;border:1px solid rgb(255 255 255 / 14%);border-radius:999px;color:#c0cbbf;font-size:10px;line-height:1.4; }
 .sidebar .nav-section-label { margin-top:23px;margin-bottom:8px; }
-.research-tools-link { text-decoration:none;font-size:14px;font-weight:500; }
-.research-tools-link:focus-visible { outline:2px solid #a4c49d;outline-offset:2px; }
+.tools-navigation .nav-item:focus-visible { outline:2px solid #a4c49d;outline-offset:2px; }
 .tool-catalog-group { margin:22px 0 28px; }
 .tool-catalog-group>h3 { font-size:14px;color:var(--ink-soft);margin-bottom:12px; }
 .tool-catalog-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px; }

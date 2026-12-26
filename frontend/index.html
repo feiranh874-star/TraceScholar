@@ -7,11 +7,11 @@
     <script>if (new URLSearchParams(location.search).has("tool")) document.documentElement.classList.add("app-route-pending");</script>
     <title>TraceScholar · 可信科研助手</title>
     <link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml" />
-    <link rel="stylesheet" href="/assets/app.css?v=39" />
-    <link rel="stylesheet" href="/assets/tools-nav.css?v=11" />
+    <link rel="stylesheet" href="/assets/app.css?v=sidebar-refresh-1" />
+    <link rel="stylesheet" href="/assets/tools-nav.css?v=sidebar-refresh-1" />
     <link rel="stylesheet" href="/assets/classification.css?v=2" />
-    <link rel="stylesheet" href="/assets/onboarding.css?v=2" />
-  </head>
+    <link rel="stylesheet" href="/assets/onboarding.css?v=sidebar-refresh-1" />
+  <link rel="stylesheet" href="/assets/global-tasks.css?v=sidebar-refresh-2"><script src="/assets/global-tasks.js?v=sidebar-refresh-2" defer></script></head>
   <body>
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
@@ -126,8 +126,7 @@
             <div class="import-guide panel"><div class="guide-title"><span>处理流程</span><strong>导入后会发生什么？</strong></div><ol class="steps"><li><i>1</i><div><strong>文件安全检查</strong><span>验证格式、大小、页数与加密状态</span></div></li><li><i>2</i><div><strong>逐页解析</strong><span>提取题名、作者、页码和正文文本</span></div></li><li><i>3</i><div><strong>扫描页识别</strong><span>标记缺少可检索文字的页面</span></div></li><li><i>4</i><div><strong>建立可信索引</strong><span>保留论文与原始页码的对应关系</span></div></li></ol><div class="guide-tip"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4"/><path d="M8.5 14.5A7 7 0 1 1 15.5 14.5c-1 .8-1.5 1.7-1.5 3h-4c0-1.3-.5-2.2-1.5-3Z"/></svg><p><strong>推荐测试资料</strong><span>先导入 Transformer 论文 v7，再导入 v1，为后续版本识别做准备。</span></p></div></div>
           </section>
           <section class="view" id="view-tools" data-view-panel="tools">
-            <div class="section-toolbar"><div><span class="section-kicker">研究工具</span><h2 id="toolPageTitle">研究工具</h2><p id="toolPageDescription">在下方选择需要的工具，每个工具会在新标签页独立打开。</p></div></div>
-            <div data-tools-catalog></div>
+            <div class="section-toolbar"><div><span class="section-kicker">科研应用</span><h2 id="toolPageTitle">实验数据绘图</h2><p id="toolPageDescription">上传实验 CSV，生成图表、图注和可复现脚本。</p></div></div>
             <section class="panel tools-selection"><h3>本轮研究资料</h3><div id="toolPaperList" class="tool-paper-list"></div><p class="tool-hint">写作提纲最多选 8 篇。基础提纲不调用模型，扩写按接口实际用量计费。</p></section>
             <div class="tool-grid">
 
@@ -140,10 +139,10 @@
 
     <input type="file" id="collectionFileInput" accept="application/pdf,.pdf" multiple hidden />
     <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-    <script src="/assets/classification.js?v=2" defer></script><script src="/assets/tools-nav.js?v=research-review-5" defer></script>
-    <script src="/assets/library-ui.js?v=8" defer></script>
+    <script src="/assets/classification.js?v=2" defer></script><script src="/assets/tools-nav.js?v=sidebar-refresh-1" defer></script>
+    <script src="/assets/library-ui.js?v=sidebar-refresh-1" defer></script>
     <script src="/assets/batch-import.js?v=6" defer></script>
-    <script src="/assets/app.js?v=research-review-5" defer></script>
-    <script src="/assets/onboarding.js?v=fourth-category-1" defer></script>
+    <script src="/assets/app.js?v=sidebar-refresh-1" defer></script>
+    <script src="/assets/onboarding.js?v=sidebar-refresh-1" defer></script>
   </body>
 </html>

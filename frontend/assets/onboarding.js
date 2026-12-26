@@ -12,15 +12,20 @@
     '/': {
       title: 'TraceScholar 入门指引',
       steps: [
-        { target: '.hero-card', title: '欢迎来到科研工作台', text: '这里集中管理论文、原文证据和研究工具。引导会依次带你认识常用入口。', before: () => visit('overview') },
+        { target: '.hero-card', title: '欢迎来到科研工作台', text: '这里集中管理论文、原文证据和常用科研功能。引导会依次带你认识主要入口。', before: () => visit('overview') },
         { target: '[data-view="import"]', title: '导入论文', text: '选择一篇或多篇 PDF 一起导入。扫描件可在阅读页启动 OCR。' },
         { target: '[data-view="library"]', title: '论文库', text: '所有已导入论文都在这里。可以搜索、整理收藏夹、查看版本，打开论文阅读原文。', before: () => visit('library') },
-        { target: '[data-guide="efficiency-group"]', title: '效率工具', text: '这一组是笔记、并排阅读和论文发现。每个功能页右下角也有自己的简短指引。' },
+        { target: '[data-guide="efficiency-group"]', title: '效率工具', text: '这里可以直接进入研究笔记和论文发现。每个功能页也有自己的简短指引。' },
         { target: 'a[href="/notes"]', title: '研究笔记', text: '写读书笔记，插入图片和论文链接，可导出为 PDF、Markdown 或 Word。笔记保存在当前浏览器。' },
         { target: 'a[href="/discover"]', title: '论文发现', text: '按主题搜索，或用题名、arXiv 编号和链接精准查找。其他来源会显示书目信息线索；导入前请核对题名和作者。' },
-        { target: '.research-tools-link', title: '研究工具目录', text: '按用途打开研究工具。这里保留文献综述和写作等独立工作区。' },
-        { target: '#librarySearch', title: '论文库搜索', text: '在论文库中按题名、摘要、作者、分类关键词或备注搜索，结果按匹配度排序。', before: () => visit('library') },
-        { target: '#view-tools [data-tools-catalog] .tool-catalog-card', title: '按任务选择工具', text: '工具按查找整理、阅读核对、研究写作等类别排列。先看卡片的用途说明，再进入工具。', before: revealCatalog }
+        { target: '[data-guide="research-group"]', title: '科研应用', text: '常用功能已直接列在左侧，不需要先进入一个总目录。' },
+        { target: 'a[href="/?view=research"]', title: '证据检索', text: '从已入库论文中查找原文证据，并保留页码和来源。' },
+        { target: 'a[href="/compare"]', title: '论文对比分析', text: '并排检查多篇论文的研究问题、方法与证据差异。' },
+        { target: 'a[href="/workspace?tab=review&tool=review"]', title: '文献综述', text: '逐篇生成五步 SOP，并整理有原文依据的跨论文关系。' },
+        { target: 'a[href="/workspace?tab=translation&tool=translation"]', title: '批量翻译', text: '选择论文和页码范围，集中启动和管理翻译。' },
+        { target: 'a[href="/?view=tools&tool=chart"]', title: '实验数据绘图', text: '这是可选工具，可上传实验 CSV 生成图表和可复现脚本。' },
+        { target: '.global-task-trigger', title: '全局任务中心', text: '点右上角的任务按钮，可以随时查看导入、翻译、解析等任务进度，继续可恢复的中断任务。' },
+        { target: '#librarySearch', title: '论文库搜索', text: '在论文库中按题名、摘要、作者、分类关键词或备注搜索，结果按匹配度排序。', before: () => visit('library') }
       ]
     },
     '/reader': {
@@ -62,9 +67,9 @@
       ]
     },
     '/workspace': {
-      title: '研究工具指引',
+      title: '科研应用指引',
       steps: [
-        { target: '.workspace-header', title: '独立研究工具页', text: '每个研究工具都有单独的操作页面。这里会显示当前工具说明和相关步骤。' },
+        { target: '.workspace-header', title: '独立功能页', text: '这里会显示当前任务的操作说明和处理结果。' },
         { target: '.workspace-selection', title: '选择研究资料', text: '按工具需要选择一篇或多篇已入库论文。部分任务还需要指定页码。' },
         { target: '.workspace-panel.is-active .workspace-card:not([hidden])', title: '按页面提示操作', text: '每张卡片说明要提供什么资料、点击哪个按钮以及结果在哪里显示。先从当前页面可见的功能开始。' },
         { target: '.workspace-panel.is-active button.primary-button:not([hidden])', title: '运行当前任务', text: '点击任务按钮后，在按钮下方查看结果。涉及模型的操作可能产生 API 费用，页面会标出说明。' }
@@ -130,7 +135,7 @@
   const copy = popover.querySelector('.guide-copy');
   const back = popover.querySelector('.guide-back');
   const next = popover.querySelector('.guide-next');
-  let index = 0, active = false, startingView = 'overview', targetNode = null, priorTabIndex = null, originalToolsState = null;
+  let index = 0, active = false, startingView = 'overview', startingHref = '/', targetNode = null, priorTabIndex = null;
 
   function clearHighlight() {
     if (targetNode) {
@@ -154,34 +159,6 @@
     popover.style.width = Math.min(368, innerWidth - 24) + 'px';
   }
 
-  function revealCatalog() {
-    visit('tools');
-    const host = document.getElementById('view-tools');
-    if (!host) return;
-    if (!originalToolsState) {
-      originalToolsState = {
-        focused: host.classList.contains('is-focused-tool'),
-        catalogHidden: host.querySelector('[data-tools-catalog]').hidden,
-        selectionHidden: host.querySelector('.tools-selection').hidden,
-        gridHidden: host.querySelector('.tool-grid').hidden,
-        pageHeading: document.getElementById('pageTitle')?.textContent,
-        toolHeading: document.getElementById('toolPageTitle')?.textContent,
-        toolDescription: document.getElementById('toolPageDescription')?.textContent,
-        documentTitle: document.title
-      };
-    }
-    host.classList.remove('is-focused-tool');
-    host.querySelector('[data-tools-catalog]').hidden = false;
-    host.querySelector('.tools-selection').hidden = true;
-    host.querySelector('.tool-grid').hidden = true;
-    const pageTitle = document.getElementById('pageTitle');
-    const toolTitle = document.getElementById('toolPageTitle');
-    const description = document.getElementById('toolPageDescription');
-    if (pageTitle) pageTitle.textContent = '研究工具';
-    if (toolTitle) toolTitle.textContent = '研究工具';
-    if (description) description.textContent = '选择一个工具，查看说明并开始操作。';
-    document.title = '研究工具 · TraceScholar';
-  }
   function drawStep() {
     const step = tour.steps[index];
     clearHighlight();
@@ -215,18 +192,8 @@
     popover.hidden = true;
     launcher.hidden = false;
     if (isMain && startingView) {
-      visit(startingView);
-      const host = document.getElementById('view-tools');
-      if (host && originalToolsState && startingView === 'tools') {
-        host.classList.toggle('is-focused-tool', originalToolsState.focused);
-        host.querySelector('[data-tools-catalog]').hidden = originalToolsState.catalogHidden;
-        host.querySelector('.tools-selection').hidden = originalToolsState.selectionHidden;
-        host.querySelector('.tool-grid').hidden = originalToolsState.gridHidden;
-        document.getElementById('pageTitle').textContent = originalToolsState.pageHeading;
-        document.getElementById('toolPageTitle').textContent = originalToolsState.toolHeading;
-        document.getElementById('toolPageDescription').textContent = originalToolsState.toolDescription;
-        document.title = originalToolsState.documentTitle;
-      }
+      if (document.querySelector('.primary-nav .nav-item[data-view="' + startingView + '"]')) visit(startingView);
+      else if (startingHref !== location.pathname + location.search) location.assign(startingHref);
     }
   }
   function start() {
@@ -235,7 +202,7 @@
     index = 0;
     const activePanel = document.querySelector('[data-view-panel].is-active');
     startingView = activePanel?.dataset.viewPanel || 'overview';
-    originalToolsState = null;
+    startingHref = location.pathname + location.search;
     launcher.hidden = true;
     shade.hidden = false;
     popover.hidden = false;

@@ -35,7 +35,7 @@ body { background-color:var(--bg); color:var(--ink); }
 .nav-section-label { margin:25px 11px 11px;color:#bec9ba;font-size:14px;font-weight:700;letter-spacing:.09em; }
 .nav-count { color:#e3e9df;background:rgb(255 255 255 / 12%);font-size:12px; }
 .sidebar-collapse-toggle { color:#d2dfd1;border-color:rgb(190 207 187 / 23%); }
-.sidebar-collapse-toggle:focus-visible,.research-tools-link:focus-visible { outline-color:#a4c49d; }
+.sidebar-collapse-toggle:focus-visible,.tools-navigation .nav-item:focus-visible { outline-color:#a4c49d; }
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[role="button"]:focus-visible { outline-color:rgb(91 128 107 / 38%); }
 .stat-icon.indigo,.stat-icon.blue { background:#e8f0e7;color:#4d765b; }
 .stat-icon.emerald { background:#e8f3eb;color:#387c5e; }

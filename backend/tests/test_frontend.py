@@ -13,11 +13,14 @@ def test_home_serves_chinese_workspace():
     assert response.headers["content-type"].startswith("text/html")
     assert "科研工作台" in response.text
     assert "可信科研助手" in response.text
-    # Secondary research links are mounted from the shared navigation module.
+    # Research tools are mounted directly from the shared navigation module.
     navigation = client.get("/assets/tools-nav.js")
     assert navigation.status_code == 200
-    assert "证据检索" not in navigation.text
-    assert "论文对比分析" not in navigation.text
+    assert "证据检索" in navigation.text
+    assert "论文对比分析" in navigation.text
+    assert "文献综述" in navigation.text
+    assert "批量翻译" in navigation.text
+    assert "实验数据绘图" in navigation.text
     assert "researchForm" in response.text
     assert "researchAnswer" in response.text
     assert "answerResult" in response.text

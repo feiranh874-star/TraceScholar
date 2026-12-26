@@ -10,6 +10,9 @@
   if (legacy === 'tracking') { location.replace('/discover'); return; }
   if (legacy === 'outline') { location.replace('/workspace?tab=review'); return; }
   if (legacy === 'graph') { location.replace('/workspace?tab=review&tool=review'); return; }
+  if (legacy === 'versions' || legacy === 'metadata' || legacy === 'archives') { location.replace('/?view=library'); return; }
+  if (legacy === 'batch') { location.replace('/?view=import'); return; }
+  if (legacy === 'diagram') { location.replace('/?view=overview'); return; }
   if (legacy === 'code' || legacy === 'references') {
     const params = new URLSearchParams(location.search);
     const paper = params.get('paper');
@@ -19,24 +22,23 @@
     } else location.replace('/?view=library');
     return;
   }
-  if (new URLSearchParams(location.search).get('view') === 'research') {
-    location.replace('/?view=library');
+  const routeParams = new URLSearchParams(location.search);
+  if (location.pathname === '/' && routeParams.get('view') === 'tools' && !routeParams.get('tool')) {
+    location.replace('/?view=overview');
+    return;
+  }
+  if ((location.pathname.replace(/\/$/,'')||'/') === '/workspace' && (routeParams.get('tab') === 'jobs' || routeParams.get('tool') === 'jobs')) {
+    location.replace('/?view=overview');
     return;
   }
   const tools = [
     {id:'layout', name:'图表与公式识别', group:'阅读与核对', kind:'workspace', panel:'layout', control:'analyzePage', selection:'page', description:'选择论文和原始页码，对照原图查看表格、图片和公式。'},
-    {id:'versions', name:'论文版本比较', group:'阅读与核对', kind:'workspace', panel:'versions', control:'compareVersions', selection:'none', description:'选择同一论文的两个版本，查看正文变化和来源页码。'},
     {id:'translation', name:'批量翻译', group:'阅读与核对', kind:'workspace', panel:'translation', control:'translateDocument', selection:'multi', description:'勾选多篇论文，核对各自总页数后，批量翻译指定页面或全文。'},
     {id:'writing', name:'论文写作', group:'研究与写作', kind:'page', control:'paperEditor', selection:'none', description:'在独立写作区撰写论文，从论文库插入引用并自动维护文中编号和文末参考文献。'},
     {id:'agent', name:'分步研究助手', group:'研究与写作', kind:'workspace', panel:'agent', control:'runAgent', extra:['loadRuns'], selection:'multi', description:'勾选论文并提出问题，让助手分步查资料，查看执行记录与来源。'},
     {id:'review', name:'五步 SOP 文献综述', group:'研究与写作', kind:'workspace', panel:'review', control:'generateLiteratureReview', extra:['planOutline','draftOutline'], selection:'multi', description:'最多选择 10 篇或一个收藏夹。每篇单独生成完整五步 SOP，全部完成后再整理跨论文关系与总结合段。'},
     {id:'claim', name:'研究方向核对', group:'研究与写作', kind:'workspace', panel:'review', control:'collectClaim', selection:'multi', description:'用所选论文的原文证据核对研究方向，查看已有成果和不足。'},
-    {id:'diagram', name:'研究架构图', group:'图表与数据', kind:'workspace', panel:'review', control:'buildDiagram', selection:'none', description:'填写方法节点和连线，生成可编辑的研究架构图脚本。'},
     {id:'chart', name:'CSV 图表与图注', group:'图表与数据', kind:'home', control:'buildChart', selection:'none', description:'上传自己的实验 CSV，生成图表、图注与可复现绘图脚本。'},
-    {id:'metadata', name:'论文信息与重新解析', group:'资料与任务', kind:'workspace', panel:'versions', control:'saveMetadata', selection:'single', description:'纠正题名、作者和摘要，或重新解析目标论文。'},
-    {id:'archives', name:'版本归档恢复', group:'资料与任务', kind:'workspace', panel:'versions', control:'loadArchives', selection:'none', description:'查看被替换版本的归档记录，按需恢复到论文库。'},
-    {id:'batch', name:'批量导入', group:'资料与任务', kind:'workspace', panel:'jobs', control:'uploadBatch', extra:['refreshJobs'], selection:'none', description:'一次上传多篇 PDF，并查看解析进度、版本冲突和失败记录。'},
-    {id:'jobs', name:'后台任务', group:'资料与任务', kind:'workspace', panel:'jobs', control:'refreshJobs', selection:'none', description:'查看长任务进度，继续失败或中断的任务。'},
   ];
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const href = tool => tool.kind === 'home' ? '/?view=tools&tool='+tool.id : tool.kind === 'page' ? '/'+tool.id : '/workspace?tab='+tool.panel+'&tool='+tool.id;
@@ -87,14 +89,18 @@
     });
   }
   function navigation() {
-    const isWorkspace=location.pathname==='/workspace';
-    const homePage=location.pathname==='/' && !document.body.classList.contains('has-tool-sidebar');
-    const toolsAttribute=homePage?' data-view="tools"':'';
-    const workspaceActive=isWorkspace?' is-active':'';
-    const workspaceCurrent=isWorkspace?' aria-current="page"':'';
-    return '<nav class="tools-navigation" aria-label="科研应用">'+
-      '<a class="nav-item research-tools-link'+workspaceActive+'" href="/?view=tools"'+toolsAttribute+workspaceCurrent+'><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a>'+
-      '</nav>';
+    const params=new URLSearchParams(location.search);
+    const path=location.pathname.replace(/\/$/,'')||'/';
+    const homePage=path==='/' && !document.body.classList.contains('has-tool-sidebar');
+    const entries=[
+      {id:'research',label:'证据检索',icon:'◉',href:'/?view=research',active:homePage&&params.get('view')==='research'},
+      {id:'compare',label:'论文对比分析',icon:'⇄',href:'/compare',active:path==='/compare'},
+      {id:'review',label:'文献综述',icon:'◫',href:'/workspace?tab=review&tool=review',active:path==='/workspace'&&params.get('tool')==='review'},
+      {id:'translation',label:'批量翻译',icon:'文',href:'/workspace?tab=translation&tool=translation',active:path==='/workspace'&&params.get('tool')==='translation'},
+      {id:'chart',label:'实验数据绘图',icon:'▥',href:'/?view=tools&tool=chart',active:homePage&&params.get('tool')==='chart',optional:true},
+    ];
+    const link=item=>'<a class="nav-item'+(item.active?' is-active':'')+'" href="'+item.href+'"'+(item.active?' aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+item.icon+'</span>'+item.label+(item.optional?'<span class="nav-optional">可选</span>':'')+'</a>';
+    return '<nav class="tools-navigation" aria-label="科研应用">'+entries.map(link).join('')+'</nav>';
   }
   function mount() {
     document.querySelectorAll('[data-tools-navigation]').forEach(host => {
@@ -129,12 +135,13 @@
     const host=document.getElementById('view-tools');
     if(!host)return;
     host.classList.toggle('is-focused-tool',focused);
-    host.querySelector('[data-tools-catalog]').hidden=focused;
+    const catalog=host.querySelector('[data-tools-catalog]');
+    if(catalog)catalog.hidden=true;
     host.querySelector('.tools-selection').hidden=!focused || tool.selection==='none';
     host.querySelector('.tool-grid').hidden=!focused;
     host.querySelectorAll('.tool-panel').forEach(card=>{card.hidden=!focused || !card.querySelector('#'+tool.control);});
-    document.getElementById('toolPageTitle').textContent=focused?tool.name:'研究工具';
-    document.getElementById('toolPageDescription').textContent=focused?tool.description:'在下方选择需要的工具，每个工具会在新标签页独立打开。';
+    document.getElementById('toolPageTitle').textContent=focused?tool.name:'实验数据绘图';
+    document.getElementById('toolPageDescription').textContent=focused?tool.description:'上传实验 CSV，生成图表、图注和可复现脚本。';
     if(focused){
       document.getElementById('pageTitle').textContent=tool.name;
       document.title=tool.name+' · TraceScholar';

@@ -209,7 +209,7 @@
     finally{button.disabled=resume?false:Boolean(state.translationJob&&['running','queued'].includes(state.translationJob.status))||!state.text.trim();}
   }
   async function initialize() {
-    const labels={overview:'工作台',library:'论文库',research:'证据检索',tools:'研究工具',import:'导入页面'};
+    const labels={overview:'工作台',library:'论文库',research:'证据检索',tools:'实验数据绘图',import:'导入页面'};
     const from=Object.hasOwn(labels,params.get('from'))?params.get('from'):'library';
     const embedded=params.get('embedded')==='1';
     document.body.classList.toggle('reader-embedded',embedded);

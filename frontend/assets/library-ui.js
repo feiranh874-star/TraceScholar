@@ -199,7 +199,7 @@
       if (b.hasAttribute('data-new-folder')) collectionDialog();
       if (b.hasAttribute('data-folder-back')) { folder = null; callbacks.render(); }
       if (b.dataset.folder) { folder = b.dataset.folder; el('librarySearch').value = ''; el('searchInput').value = ''; callbacks.render(); }
-      if (b.dataset.organizePaper) { const p = callbacks.papers().find(p => p.paper_id === b.dataset.organizePaper); if (p) organize(p); }
+      if (b.dataset.organizePaper) { b.closest('.library-more-menu')?.removeAttribute('open'); const p = callbacks.papers().find(p => p.paper_id === b.dataset.organizePaper); if (p) organize(p); }
       const c = collections.find(c => c.id === (b.dataset.renameFolder || b.dataset.deleteFolder || b.dataset.manageFolder));
       if (c && b.dataset.renameFolder) collectionDialog(c);
       if (c && b.dataset.manageFolder) manageMembers(c);

@@ -115,13 +115,12 @@ def test_tracking_feedback_and_recommendation_exclusion(client,monkeypatch):
     assert client.get('/api/library/tracking').json()['subscriptions'][0]['last_checked']
     assert client.delete('/api/library/tracking/'+entry['id']).status_code==204
 
-def test_diagram_and_future_work_sources(client):
+def test_future_work_sources_without_diagram_endpoint(client):
     p=upload(client,'1 Introduction\nAttention models support reliable research and measurements.\nFuture work will test longer sequences and more languages.')
     r=client.post('/api/library/review',json={'paper_ids':[p['paper_id']],'topic':'attention','generate':False}).json()
     assert r['timeline'][0]['future_work'][0]['source']['paper_id']==p['paper_id'] and r['draft'] is None
     assert 'graph' not in r and 'central_papers' not in r
-    d=client.post('/api/library/diagram',json={'title':'Test','nodes':['Input','Evaluate'],'edges':[[0,1]]}).json();assert 'N0 --> N1' in d['mermaid']
-    assert client.post('/api/library/diagram',json={'title':'Test','nodes':['Input','Evaluate'],'edges':[[0,4]]}).status_code==422
+    assert client.post('/api/library/diagram',json={'title':'Test','nodes':['Input','Evaluate'],'edges':[[0,1]]}).status_code==404
 
 @pytest.mark.parametrize('kind',['radar','radar3d','scatter','scatter3d','table'])
 def test_chart_extensions_preserve_values(client,kind):

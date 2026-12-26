@@ -116,7 +116,7 @@
           if (!active()) return;
           show(cache.result || job.result); status.textContent = '识别结果已保存；再次打开不重复调用。';
         }
-        else status.textContent = job.message || '任务中断，可在研究工作区的后台任务中继续。';
+        else status.textContent = job.message || '任务中断，可在全局任务中心继续。';
         button.disabled = false;
       } catch (_) {
         if (!active()) return;
