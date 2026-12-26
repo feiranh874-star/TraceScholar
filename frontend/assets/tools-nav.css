@@ -14,7 +14,11 @@
 }
 @media(max-width:960px) { .sidebar-collapse-toggle { display:none; } }
 .tools-navigation { margin:0 0 20px; flex:none; }
-.tools-navigation .paper-comparison-link { margin-top:3px; }
+.tools-navigation { display:grid;gap:3px; }
+.tools-navigation .nav-item { min-height:43px;text-decoration:none; }
+.tools-navigation .nav-icon svg { fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+.tools-navigation .paper-comparison-link { margin-top:0; }
+.sidebar .nav-section-label { margin-top:23px;margin-bottom:8px; }
 .research-tools-link { text-decoration:none;font-size:14px;font-weight:500; }
 .research-tools-link:focus-visible { outline:2px solid #a4c49d;outline-offset:2px; }
 .tool-catalog-group { margin:22px 0 28px; }

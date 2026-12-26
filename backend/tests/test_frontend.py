@@ -13,7 +13,11 @@ def test_home_serves_chinese_workspace():
     assert response.headers["content-type"].startswith("text/html")
     assert "科研工作台" in response.text
     assert "可信科研助手" in response.text
-    assert "证据检索" in response.text
+    # Secondary research links are mounted from the shared navigation module.
+    navigation = client.get("/assets/tools-nav.js")
+    assert navigation.status_code == 200
+    assert "证据检索" in navigation.text
+    assert "论文对比分析" in navigation.text
     assert "researchForm" in response.text
     assert "researchAnswer" in response.text
     assert "answerResult" in response.text
@@ -32,6 +36,17 @@ def test_frontend_assets_are_available():
     assert script.status_code == 200
     assert "javascript" in script.headers["content-type"]
     assert "/api/research/agent" in script.text
+
+
+def test_notes_word_exporter_is_bundled_locally():
+    page = client.get("/notes")
+    exporter = client.get("/assets/vendor/notes/docx.umd.js")
+    assert page.status_code == 200
+    assert 'data-export-format="pdf"' in page.text
+    assert 'data-export-format="md"' in page.text
+    assert 'data-export-format="docx"' in page.text
+    assert exporter.status_code == 200
+    assert "javascript" in exporter.headers["content-type"]
 
 
 def test_developer_docs_remain_available():

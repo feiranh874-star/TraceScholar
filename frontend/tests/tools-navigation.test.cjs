@@ -10,7 +10,7 @@ function load(query=''){
  const cells={},cards={},selectionIntro={querySelector:()=>cell()};
  const document={body:cell(),title:'',getElementById:id=>cells[id]||=(cell()),querySelectorAll:()=>[],querySelector:selector=>selector==='[data-sidebar-collapse]'?null:cell()};
  document.body.classList.contains=()=>false;
- const window={};vm.runInNewContext(source,{window,document,location:{search:query},URLSearchParams,matchMedia:()=>({matches:false})});
+ const window={};vm.runInNewContext(source,{window,document,location:{search:query,pathname:'/'},URLSearchParams,matchMedia:()=>({matches:false})});
  return {api:window.TraceTools,document,cells,cards,selectionIntro};
 }
 test('all tools have unique independently addressable pages and real controls',()=>{
@@ -24,17 +24,29 @@ test('all tools have unique independently addressable pages and real controls',(
   if(tool.kind==='workspace')assert.ok(html.includes('data-panel="'+tool.panel+'"'));
  }
 });
-test('sidebar has a single direct link to the full catalog without dropdown menus',()=>{
+test('sidebar groups evidence search and comparison under research applications',()=>{
  for(const query of ['', '?view=tools', '?tool=online', '?tool=references']){
   const h=load(query),host=cell();
   h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
   h.api.mount();
-  assert.equal((host.innerHTML.match(/<a /g)||[]).length,1);
+  assert.equal((host.innerHTML.match(/<a /g)||[]).length,3);
   assert.ok(host.innerHTML.includes('href="/?view=tools"'));
   assert.ok(host.innerHTML.includes('研究工具'));
+  assert.ok(host.innerHTML.includes('href="/?view=research"'));
+  assert.ok(host.innerHTML.includes('证据检索'));
+  assert.ok(host.innerHTML.includes('href="/compare"'));
+  assert.ok(host.innerHTML.includes('论文对比分析'));
   assert.ok(!host.innerHTML.includes('<details'));
   assert.ok(!host.innerHTML.includes('<summary'));
   assert.ok(!host.innerHTML.includes('target="_blank"'));
+ }
+});
+test('all app sidebars place efficiency tools before research applications',()=>{
+ for(const file of ['index.html','compare.html','discover.html','workspace.html']){
+  const html=fs.readFileSync(__dirname+'/../'+file,'utf8');
+  assert.ok(html.indexOf('效率工具')<html.indexOf('科研应用'),file);
+  assert.ok(!html.includes('>证据检索</a>') || file==='index.html',file);
+  assert.ok(html.includes('data-tools-navigation'),file);
  }
 });
 test('the full catalog keeps all 19 individual tool links opening separately',()=>{

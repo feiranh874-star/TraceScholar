@@ -10,14 +10,16 @@ const css = fs.readFileSync(path.join(root, 'assets/discover.css'), 'utf8');
 const notes = fs.readFileSync(path.join(root, 'notes.html'), 'utf8');
 const notesCss = fs.readFileSync(path.join(root, 'assets/notes.css'), 'utf8');
 
-test('notes and discovery pages use the compact reader-style header', () => {
+test('notes and discovery pages use their compact headers and shared app sidebar', () => {
   assert.match(html, /class="discover-header"/);
-  assert.match(html, /class="reader-back reader-back-button"/);
-  assert.match(html, /assets\/reader\.css\?v=18/);
+  assert.match(html, /data-sidebar-mobile/);
+  assert.match(html, /class="sidebar"/);
+  assert.match(html, /效率工具[\s\S]*科研应用/);
+  assert.match(html, /assets\/reader\.css\?v=19/);
   assert.match(html, /class="discover-heading-line"/);
   assert.match(notes, /class="notes-header"/);
   assert.match(notes, /class="reader-back reader-back-button"/);
-  assert.match(notes, /assets\/reader\.css\?v=18/);
+  assert.match(notes, /assets\/reader\.css\?v=20/);
   assert.match(notes, /class="notes-heading-line"/);
   assert.match(css, /\.discover-header\{min-height:62px/);
   assert.match(notesCss, /\.notes-header\{min-height:62px/);
@@ -34,5 +36,6 @@ test('each arXiv abstract has an in-place translation toggle', () => {
   assert.match(script, /data-summary-translate/);
   assert.match(script, /'\/api\/library\/translate-summary'/);
   assert.match(script, /const label = state\.showTranslated \? '原文' : '翻译'/);
-  assert.match(css, /\.discover-summary-row/);
+  assert.match(css, /\.summary-translate-button/);
+  assert.match(css, /\.discover-summary/);
 });

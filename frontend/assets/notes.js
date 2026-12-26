@@ -334,6 +334,188 @@
     $('paperPicker').showModal();
     $('paperSearch').focus();
   }
+  function fileStem() {
+    const value = String(title.value || '未命名笔记').trim() || '未命名笔记';
+    return value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 100);
+  }
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function absoluteNoteLink(href) {
+    try { return new URL(href, location.origin).href; }
+    catch { return href || ''; }
+  }
+  function markdownInline(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const tag = node.tagName;
+    const content = [...node.childNodes].map(markdownInline).join('');
+    if (tag === 'BR') return '\n';
+    if (tag === 'IMG') return '![' + String(node.alt || '笔记图片').replace(/\]/g, '\\]') + '](' + (node.src || '') + ')';
+    if (tag === 'A') return '[' + (content || node.href) + '](' + absoluteNoteLink(node.getAttribute('href')) + ')';
+    if (tag === 'STRONG' || tag === 'B') return '**' + content + '**';
+    if (tag === 'EM' || tag === 'I') return '*' + content + '*';
+    if (tag === 'U') return '<u>' + content + '</u>';
+    if (tag === 'S' || tag === 'DEL') return '~~' + content + '~~';
+    return content;
+  }
+  function markdownBlocks(root) {
+    const output = [];
+    for (const node of [...root.childNodes]) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.nodeValue.trim();
+        if (text) output.push(text);
+        continue;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      const tag = node.tagName;
+      if (tag === 'UL' || tag === 'OL') {
+        const entries = [...node.children].filter(item => item.tagName === 'LI').map((item, index) =>
+          (tag === 'OL' ? (index + 1) + '. ' : '- ') + markdownInline(item).trim());
+        if (entries.length) output.push(entries.join('\n'));
+      } else if (tag === 'BLOCKQUOTE') {
+        output.push(markdownInline(node).trim().split('\n').map(line => '> ' + line).join('\n'));
+      } else if (tag === 'DIV' && [...node.children].some(child => /^(P|DIV|UL|OL|H1|H2|H3|BLOCKQUOTE)$/.test(child.tagName))) {
+        output.push(...markdownBlocks(node));
+      } else {
+        const content = markdownInline(node).trim();
+        if (!content) continue;
+        const prefix = {H1:'# ',H2:'## ',H3:'### ' }[tag] || '';
+        output.push(prefix + content);
+      }
+    }
+    return output.filter(Boolean);
+  }
+  function toMarkdown() {
+    const heading = String(title.value || '未命名笔记').trim() || '未命名笔记';
+    const blocks = markdownBlocks(editor);
+    return '# ' + heading + (blocks.length ? '\n\n' + blocks.join('\n\n') : '') + '\n';
+  }
+  function wordColor(value) {
+    const hex = String(value || '').match(/^#?([\da-f]{6})$/i);
+    if (hex) return hex[1].toUpperCase();
+    const rgb = String(value || '').match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
+    return rgb ? rgb.slice(1).map(part => Number(part).toString(16).padStart(2, '0')).join('').toUpperCase() : '';
+  }
+  async function wordImageRun(imageNode) {
+    const source = imageNode.src || '';
+    if (!source.startsWith('data:image/')) return new window.docx.TextRun({text: imageNode.alt || '[图片未嵌入]'});
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const maxWidth = 540, scale = Math.min(1, maxWidth / Math.max(1, image.naturalWidth));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) return new window.docx.TextRun({text: imageNode.alt || '[图片未嵌入]'});
+    const data = new Uint8Array(await blob.arrayBuffer());
+    return new window.docx.ImageRun({data, transformation:{width:canvas.width,height:canvas.height}});
+  }
+  async function wordInlineRuns(node, inherited = {}) {
+    const docx = window.docx;
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (!node.nodeValue) return [];
+      return [new docx.TextRun({text:node.nodeValue, ...inherited})];
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return [];
+    const tag = node.tagName;
+    if (tag === 'BR') return [new docx.TextRun({text:'\n', ...inherited})];
+    if (tag === 'IMG') {
+      try { return [await wordImageRun(node)]; }
+      catch { return [new docx.TextRun({text:node.alt || '[图片未能导出]'})]; }
+    }
+    const style = node.style || {};
+    const color = wordColor(style.color);
+    const highlight = style.backgroundColor && !['transparent','rgba(0, 0, 0, 0)'].includes(style.backgroundColor)
+      ? 'yellow' : '';
+    const size = Number.parseFloat(style.fontSize);
+    const flags = {
+      ...inherited,
+      ...(tag === 'B' || tag === 'STRONG' ? {bold:true} : {}),
+      ...(tag === 'I' || tag === 'EM' ? {italics:true} : {}),
+      ...(tag === 'U' ? {underline:{}} : {}),
+      ...(tag === 'S' || tag === 'DEL' ? {strike:true} : {}),
+      ...(color ? {color} : {}),
+      ...(highlight ? {highlight} : {}),
+      ...(Number.isFinite(size) ? {size:Math.round(size * 1.5)} : {}),
+    };
+    const children = [];
+    for (const child of [...node.childNodes]) children.push(...await wordInlineRuns(child, flags));
+    if (tag === 'A' && node.getAttribute('href')) {
+      return [new docx.ExternalHyperlink({link:absoluteNoteLink(node.getAttribute('href')),children})];
+    }
+    return children;
+  }
+  async function wordBlocks(root, output = []) {
+    const docx = window.docx;
+    for (const node of [...root.childNodes]) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.nodeValue.trim()) output.push(new docx.Paragraph({children:[new docx.TextRun(node.nodeValue.trim())]}));
+        continue;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      const tag = node.tagName;
+      if (tag === 'UL' || tag === 'OL') {
+        const items = [...node.children].filter(item => item.tagName === 'LI');
+        for (let index = 0; index < items.length; index++) {
+          const marker = tag === 'OL' ? (index + 1) + '. ' : '• ';
+          output.push(new docx.Paragraph({children:[new docx.TextRun({text:marker,bold:true}), ...await wordInlineRuns(items[index])],indent:{left:360},spacing:{after:100}}));
+        }
+        continue;
+      }
+      if (tag === 'DIV' && [...node.children].some(child => /^(P|DIV|UL|OL|H1|H2|H3|BLOCKQUOTE)$/.test(child.tagName))) {
+        await wordBlocks(node, output);
+        continue;
+      }
+      const runs = await wordInlineRuns(node);
+      if (!runs.length) continue;
+      const heading = {H1:docx.HeadingLevel.HEADING_1,H2:docx.HeadingLevel.HEADING_2,H3:docx.HeadingLevel.HEADING_3}[tag];
+      const options = {children:runs,spacing:{after:150}};
+      if (heading) options.heading = heading;
+      if (tag === 'BLOCKQUOTE') options.indent = {left:560};
+      const align = node.style?.textAlign;
+      if (align === 'center') options.alignment = docx.AlignmentType.CENTER;
+      else if (align === 'right') options.alignment = docx.AlignmentType.RIGHT;
+      output.push(new docx.Paragraph(options));
+    }
+    return output;
+  }
+  async function exportWord() {
+    if (!window.docx?.Document || !window.docx?.Packer) throw new Error('Word 导出组件尚未加载，请刷新页面重试。');
+    const docx = window.docx;
+    const children = [new docx.Paragraph({text:String(title.value || '未命名笔记').trim() || '未命名笔记',heading:docx.HeadingLevel.TITLE,spacing:{after:240}})];
+    await wordBlocks(editor, children);
+    const documentFile = new docx.Document({sections:[{properties:{page:{margin:{top:900,right:1000,bottom:900,left:1000}}},children}]});
+    const blob = await docx.Packer.toBlob(documentFile);
+    downloadBlob(blob, fileStem() + '.docx');
+  }
+  async function exportNote(format) {
+    await flushSave();
+    if (format === 'pdf') {
+      const previous = document.title;
+      document.title = fileStem();
+      window.print();
+      setTimeout(() => { document.title = previous; }, 1000);
+      return;
+    }
+    if (format === 'md') {
+      downloadBlob(new Blob([toMarkdown()],{type:'text/markdown;charset=utf-8'}),fileStem()+'.md');
+      return;
+    }
+    if (format === 'docx') {
+      try { await exportWord(); }
+      catch (error) { $('saveState').textContent = error.message || 'Word 文件导出失败'; }
+    }
+  }
   document.querySelectorAll('[data-command]').forEach(button => button.onclick = () => command(button.dataset.command));
   $('fontSize').onchange = () => {
     editor.focus();
@@ -447,7 +629,31 @@
     }
   });
   $('newNote').onclick = createNote;
-  $('exportPdf').onclick = () => flushSave().then(() => window.print());
+  const exportToggle = $('exportMenuToggle'), exportMenu = $('noteExportMenu');
+  exportToggle.onclick = () => {
+    const open = exportMenu.hidden;
+    exportMenu.hidden = !open;
+    exportToggle.setAttribute('aria-expanded',String(open));
+    if (open) exportMenu.querySelector('[role="menuitem"]:not(:disabled)')?.focus();
+  };
+  exportMenu.querySelectorAll('[data-export-format]').forEach(button => button.onclick = async () => {
+    exportMenu.hidden = true;
+    exportToggle.setAttribute('aria-expanded','false');
+    await exportNote(button.dataset.exportFormat);
+  });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.note-export')) {
+      exportMenu.hidden = true;
+      exportToggle.setAttribute('aria-expanded','false');
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !exportMenu.hidden) {
+      exportMenu.hidden = true;
+      exportToggle.setAttribute('aria-expanded','false');
+      exportToggle.focus();
+    }
+  });
   $('deleteNote').onclick = async () => {
     if (!currentId || !confirm('删除这篇笔记及其内容？此操作无法撤销。不会删除论文库中的 PDF。')) return;
     clearTimeout(saveTimer);

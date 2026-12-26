@@ -22,7 +22,7 @@ test('optional guided tour is available on the app and each main feature page', 
 
 test('main walkthrough explains core navigation and new feature pages in order', () => {
   const mainTour = guide.slice(guide.indexOf("'/':"), guide.indexOf("'/reader':"));
-  const titles = ['导入论文', '论文库', '证据检索与问答', '研究工具目录', '研究笔记', '论文发现'];
+  const titles = ['导入论文', '论文库', '研究笔记', '论文发现', '研究工具目录', '证据检索与问答'];
   let previous = -1;
   for (const title of titles) {
     const current = mainTour.indexOf("title: '" + title + "'");

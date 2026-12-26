@@ -15,12 +15,12 @@
         { target: '.hero-card', title: '欢迎来到科研工作台', text: '这里集中管理论文、原文证据和研究工具。引导会依次带你认识常用入口。', before: () => visit('overview') },
         { target: '[data-view="import"]', title: '导入论文', text: '选择一篇或多篇 PDF 一起导入。扫描件可在阅读页启动 OCR。' },
         { target: '[data-view="library"]', title: '论文库', text: '所有已导入论文都在这里。可以搜索、整理收藏夹、查看版本，打开论文阅读原文。', before: () => visit('library') },
-        { target: '[data-view="research"]', title: '证据检索与问答', text: '输入问题，先检索论文正文，再查看对应页码和原文依据。需要解释时可以让智能体回答。', before: () => visit('research') },
-        { target: '.research-tools-link', title: '研究工具目录', text: '点这里查看专题工具。每张工具卡片说明用途，点击后会打开对应的独立工作页面。' },
-        { target: '#view-tools [data-tools-catalog] .tool-catalog-card', title: '按任务选择工具', text: '工具按查找整理、阅读核对、研究写作等类别排列。先看卡片的用途说明，再进入工具。', before: revealCatalog },
         { target: '[data-guide="efficiency-group"]', title: '效率工具', text: '这一组是笔记、并排阅读和论文发现。每个功能页右下角也有自己的简短指引。' },
-        { target: 'a[href="/notes"]', title: '研究笔记', text: '写读书笔记，插入图片和论文链接，也可以打印或保存为 PDF。笔记保存在当前浏览器。' },
-        { target: 'a[href="/discover"]', title: '论文发现', text: '按研究主题搜索 arXiv。其他来源会显示书目信息线索；导入前请核对题名和作者。' }
+        { target: 'a[href="/notes"]', title: '研究笔记', text: '写读书笔记，插入图片和论文链接，可导出为 PDF、Markdown 或 Word。笔记保存在当前浏览器。' },
+        { target: 'a[href="/discover"]', title: '论文发现', text: '按研究主题搜索 arXiv。其他来源会显示书目信息线索；导入前请核对题名和作者。' },
+        { target: '.research-tools-link', title: '研究工具目录', text: '研究工具、证据检索和论文对比分析统一放在科研应用里。每张工具卡片说明用途，点击后可进入对应页面。' },
+        { target: '[data-view="research"]', title: '证据检索与问答', text: '输入问题，先检索论文正文，再查看对应页码和原文依据。需要解释时可以让智能体回答。', before: () => visit('research') },
+        { target: '#view-tools [data-tools-catalog] .tool-catalog-card', title: '按任务选择工具', text: '工具按查找整理、阅读核对、研究写作等类别排列。先看卡片的用途说明，再进入工具。', before: revealCatalog }
       ]
     },
     '/reader': {
@@ -40,7 +40,7 @@
         { target: '.notes-toolbar', title: '调整文字样式', text: '选中文字后再改字号、颜色、加粗或使用荧光笔。' },
         { target: '#addLink', title: '插入论文链接', text: '搜索论文库中的论文，可选页码。点击笔记里的论文链接，会进入笔记与原文并排的阅读区。' },
         { target: '.notes-file-button', title: '插入图片', text: '支持选择 PNG、JPEG 或 WebP，也可粘贴图片。单张图片最大 5 MB。' },
-        { target: '#exportPdf', title: '导出笔记', text: '点击后使用浏览器打印窗口，在目标选项中选“存储为 PDF”。' }
+        { target: '#exportMenuToggle', title: '导出笔记', text: '打开“导出文件”，选择 PDF、Markdown 或 Word 格式。PDF 会使用浏览器打印窗口。' }
       ]
     },
     '/workbench': {
