@@ -102,6 +102,16 @@ test('reader keeps the paper full-screen and switches auxiliary tools in one pan
  assert.match(css,/grid-template-columns:minmax\(0,var\(--reader-paper-fr\)\)/);
 });
 
+test('reader retains reference and code tools and can open them from legacy tool links',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
+ const js=fs.readFileSync(path.join(__dirname,'../assets/reader.js'),'utf8');
+ assert.match(html,/data-reader-tool="citations"/);
+ assert.match(html,/data-reader-tool="code"/);
+ assert.match(html,/id="findCode"/);
+ assert.match(js,/activateReaderTool\(params\.get\('tool'\) \|\| 'text'\)/);
+ assert.match(html,/id="batchTranslateLink"/);
+});
+
 test('reader places page navigation in the lower document caption',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../reader.html'),'utf8');
  const caption=html.slice(html.indexOf('<div class="reader-document-caption"'),html.indexOf('</section>',html.indexOf('<div class="reader-document-caption"')));

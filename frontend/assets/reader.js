@@ -255,7 +255,7 @@
         toolButtons[next].focus();activateReaderTool(toolButtons[next].dataset.readerTool);
       });
     });
-    activateReaderTool('text');
+    activateReaderTool(params.get('tool') || 'text');
     el('pageText').addEventListener('mouseup',()=>{const selection=getSelection();if(selection?.toString().trim()&&el('pageText').contains(selection.anchorNode)&&el('pageText').contains(selection.focusNode)){state.translationVersion++;state.translationMode='paragraph';el('translationSource').value=selection.toString().trim();el('translationResult').textContent='原文已选中，点击“翻译段落”。';}});
     el('translationSource').addEventListener('input',()=>{state.translationVersion++;state.translationMode='paragraph';el('translationResult').textContent='原文已修改，点击“翻译段落”。';});
     el('translationTarget').addEventListener('change',()=>{state.translationMode='page';el('translationSource').value=state.text;refreshSavedTranslation();});

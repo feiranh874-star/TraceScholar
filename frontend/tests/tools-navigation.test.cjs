@@ -15,8 +15,8 @@ function load(query='', replace=()=>{}){
 }
 test('all tools have unique independently addressable pages and real controls',()=>{
  const {api}=load();const ids=api.tools.map(t=>t.id);
- assert.equal(new Set(ids).size,16);
- for(const id of ['online','recommend','tracking']) assert.ok(!ids.includes(id));
+ assert.equal(new Set(ids).size,14);
+ for(const id of ['online','recommend','tracking','code','references']) assert.ok(!ids.includes(id));
  for(const tool of api.tools){
   const html=tool.kind==='home'?home:workspace;
   assert.ok(html.includes('id="'+tool.control+'"'),tool.id+' control exists');
@@ -26,7 +26,7 @@ test('all tools have unique independently addressable pages and real controls',(
  }
 });
 test('sidebar groups evidence search and comparison under research applications',()=>{
- for(const query of ['', '?view=tools', '?tool=graph', '?tool=references']){
+ for(const query of ['', '?view=tools', '?tool=graph', '?tool=translation']){
   const h=load(query),host=cell();
   h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
   h.api.mount();
@@ -50,12 +50,12 @@ test('all app sidebars place efficiency tools before research applications',()=>
   assert.ok(html.includes('data-tools-navigation'),file);
  }
 });
-test('the full catalog keeps all 16 individual tool links opening separately',()=>{
+test('the full catalog keeps all 14 individual tool links opening separately',()=>{
  const h=load(),host=cell();
  h.document.querySelectorAll=selector=>selector==='[data-tools-catalog]'?[host]:[];
  h.api.mount();
- assert.equal((host.innerHTML.match(/class="tool-catalog-card"/g)||[]).length,16);
- assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,16);
+ assert.equal((host.innerHTML.match(/class="tool-catalog-card"/g)||[]).length,14);
+ assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,14);
  for(const tool of h.api.tools)assert.ok(host.innerHTML.includes('href="'+h.api.href(tool)+'"'));
 });
 test('workspace pages show only their own cards and the required paper controls',()=>{
@@ -84,7 +84,11 @@ test('removed paper tools redirect old links to their replacement pages',()=>{
  for(const [query,destination] of [
   ['?tool=online&query=Graph+Neural+Networks','/discover?mode=exact&query=Graph%20Neural%20Networks'],
   ['?tool=recommend','/?view=library'],
-  ['?tool=tracking','/discover']
+  ['?tool=tracking','/discover'],
+  ['?tool=code','/?view=library'],
+  ['?tool=references','/?view=library'],
+  ['?tool=code&paper=paper-7&page=4','/reader/paper-7?page=4&tool=code'],
+  ['?tool=references&paper=paper-8&page=2','/reader/paper-8?page=2&tool=citations']
  ]){
   let redirected='';load(query,value=>{redirected=value;});assert.equal(redirected,destination);
  }

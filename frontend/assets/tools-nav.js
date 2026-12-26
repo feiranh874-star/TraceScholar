@@ -8,10 +8,17 @@
   }
   if (legacy === 'recommend') { location.replace('/?view=library'); return; }
   if (legacy === 'tracking') { location.replace('/discover'); return; }
+  if (legacy === 'code' || legacy === 'references') {
+    const params = new URLSearchParams(location.search);
+    const paper = params.get('paper');
+    if (paper) {
+      const tool = legacy === 'code' ? 'code' : 'citations';
+      location.replace('/reader/' + encodeURIComponent(paper) + '?page=' + encodeURIComponent(params.get('page') || '1') + '&tool=' + tool);
+    } else location.replace('/?view=library');
+    return;
+  }
   const tools = [
-    {id:'code', name:'论文代码仓库线索', group:'查找与整理', kind:'workspace', panel:'discovery', control:'loadCodeLinks', selection:'single', description:'从目标论文的原文中寻找代码仓库链接，打开前仍需核对。'},
     {id:'layout', name:'图表与公式识别', group:'阅读与核对', kind:'workspace', panel:'layout', control:'analyzePage', selection:'page', description:'选择论文和原始页码，对照原图查看表格、图片和公式。'},
-    {id:'references', name:'参考文献', group:'阅读与核对', kind:'workspace', panel:'layout', control:'loadReferences', selection:'single', description:'查看目标论文的真实参考文献条目与正文引用上下文。'},
     {id:'versions', name:'论文版本比较', group:'阅读与核对', kind:'workspace', panel:'versions', control:'compareVersions', selection:'none', description:'选择同一论文的两个版本，查看正文变化和来源页码。'},
     {id:'translation', name:'批量翻译', group:'阅读与核对', kind:'workspace', panel:'translation', control:'translateDocument', selection:'multi', description:'勾选多篇论文，核对各自总页数后，批量翻译指定页面或全文。'},
     {id:'graph', name:'引用图谱', group:'研究与写作', kind:'home', control:'buildGraph', selection:'multi', description:'勾选论文，查看资料库中的真实引用关系。'},
