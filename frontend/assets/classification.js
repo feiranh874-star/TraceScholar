@@ -16,7 +16,8 @@
     if (result.status === 'collection_limit') return '收藏夹已达上限，部分分类未能收纳；论文已保留。';
     const names = result.categories || [];
     if (!names.length) return '自动分类：尚未分配类别。';
-    return '自动收纳：' + names.join('、') + '（' + (result.basis === 'keywords' ? '依据论文关键词' : result.basis === 'insufficient' ? '信息不足，待人工整理' : '依据题名、摘要和正文主题规则') + '）';
+    const notice = result.basis === 'insufficient' ? '（信息不足，待人工整理）' : '';
+    return '自动收纳：' + names.join('、') + notice;
   }
   const summary = paper => {
     const text = message(paper?.classification);
