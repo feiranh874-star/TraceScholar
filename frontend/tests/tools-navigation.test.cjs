@@ -25,16 +25,14 @@ test('all tools have unique independently addressable pages and real controls',(
   if(tool.kind==='workspace')assert.ok(html.includes('data-panel="'+tool.panel+'"'));
  }
 });
-test('sidebar groups evidence search and comparison under research applications',()=>{
+test('sidebar keeps research tools and comparison under research applications',()=>{
  for(const query of ['', '?view=tools', '?tool=graph', '?tool=translation']){
   const h=load(query),host=cell();
   h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
   h.api.mount();
-  assert.equal((host.innerHTML.match(/<a /g)||[]).length,3);
+  assert.equal((host.innerHTML.match(/<a /g)||[]).length,2);
   assert.ok(host.innerHTML.includes('href="/?view=tools"'));
   assert.ok(host.innerHTML.includes('研究工具'));
-  assert.ok(host.innerHTML.includes('href="/?view=research"'));
-  assert.ok(host.innerHTML.includes('证据检索'));
   assert.ok(host.innerHTML.includes('href="/compare"'));
   assert.ok(host.innerHTML.includes('论文对比分析'));
   assert.ok(!host.innerHTML.includes('<details'));
@@ -92,6 +90,10 @@ test('removed paper tools redirect old links to their replacement pages',()=>{
  ]){
   let redirected='';load(query,value=>{redirected=value;});assert.equal(redirected,destination);
  }
+});
+
+test('the old evidence-search navigation route returns to the paper library',()=>{
+ let redirected='';load('?view=research',value=>{redirected=value;});assert.equal(redirected,'/?view=library');
 });
 
 test('sidebar can collapse and expand, restores the preference, and works when storage is unavailable',()=>{

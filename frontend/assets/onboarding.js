@@ -18,8 +18,8 @@
         { target: '[data-guide="efficiency-group"]', title: '效率工具', text: '这一组是笔记、并排阅读和论文发现。每个功能页右下角也有自己的简短指引。' },
         { target: 'a[href="/notes"]', title: '研究笔记', text: '写读书笔记，插入图片和论文链接，可导出为 PDF、Markdown 或 Word。笔记保存在当前浏览器。' },
         { target: 'a[href="/discover"]', title: '论文发现', text: '按主题搜索，或用题名、arXiv 编号和链接精准查找。其他来源会显示书目信息线索；导入前请核对题名和作者。' },
-        { target: '.research-tools-link', title: '研究工具目录', text: '研究工具、证据检索和论文对比分析统一放在科研应用里。每张工具卡片说明用途，点击后可进入对应页面。' },
-        { target: '[data-view="research"]', title: '证据检索与问答', text: '输入问题，先检索论文正文，再查看对应页码和原文依据。需要解释时可以让智能体回答。', before: () => visit('research') },
+        { target: '.research-tools-link', title: '研究工具目录', text: '研究工具和论文对比分析统一放在科研应用里。每张工具卡片说明用途，点击后可进入对应页面。' },
+        { target: '#librarySearch', title: '论文库搜索', text: '在论文库中按题名、摘要、作者、分类关键词或备注搜索，结果按匹配度排序。', before: () => visit('library') },
         { target: '#view-tools [data-tools-catalog] .tool-catalog-card', title: '按任务选择工具', text: '工具按查找整理、阅读核对、研究写作等类别排列。先看卡片的用途说明，再进入工具。', before: revealCatalog }
       ]
     },

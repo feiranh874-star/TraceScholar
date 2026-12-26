@@ -17,6 +17,10 @@
     } else location.replace('/?view=library');
     return;
   }
+  if (new URLSearchParams(location.search).get('view') === 'research') {
+    location.replace('/?view=library');
+    return;
+  }
   const tools = [
     {id:'layout', name:'图表与公式识别', group:'阅读与核对', kind:'workspace', panel:'layout', control:'analyzePage', selection:'page', description:'选择论文和原始页码，对照原图查看表格、图片和公式。'},
     {id:'versions', name:'论文版本比较', group:'阅读与核对', kind:'workspace', panel:'versions', control:'compareVersions', selection:'none', description:'选择同一论文的两个版本，查看正文变化和来源页码。'},
@@ -86,14 +90,12 @@
     const isCompare=location.pathname==='/compare';
     const homePage=location.pathname==='/' && !document.body.classList.contains('has-tool-sidebar');
     const toolsAttribute=homePage?' data-view="tools"':'';
-    const researchAttribute=homePage?' data-view="research"':'';
     const workspaceActive=isWorkspace?' is-active':'';
     const comparisonActive=isCompare?' is-active':'';
     const workspaceCurrent=isWorkspace?' aria-current="page"':'';
     const comparisonCurrent=isCompare?' aria-current="page"':'';
     return '<nav class="tools-navigation" aria-label="科研应用">'+
       '<a class="nav-item research-tools-link'+workspaceActive+'" href="/?view=tools"'+toolsAttribute+workspaceCurrent+'><span class="nav-icon" aria-hidden="true">◇</span>研究工具</a>'+
-      '<a class="nav-item evidence-search-link" href="/?view=research"'+researchAttribute+'><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5M8 9h5M8 12h3"/></svg></span>证据检索</a>'+
       '<a class="nav-item paper-comparison-link'+comparisonActive+'" href="/compare"'+comparisonCurrent+'><span class="nav-icon" aria-hidden="true">⇄</span>论文对比分析</a>'+
       '</nav>';
   }
