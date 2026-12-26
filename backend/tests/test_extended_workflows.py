@@ -390,6 +390,8 @@ def test_literature_review_returns_five_step_sops_relationships_and_collection_s
             return json.dumps({
                 'relationships': [{'from_paper_id': first['paper_id'], 'to_paper_id': second['paper_id'],
                                    'relation': '方法扩展', 'summary': 'B 延伸 A。',
+                                   'evidence': [{'paper_id': first['paper_id'], 'step_key': 'methods'},
+                                                {'paper_id': second['paper_id'], 'step_key': 'methods'}],
                                    'branches': [{'path': '方法 B', 'condition': '数据可用', 'limitation': '存在偏倚'}]}],
                 'synthesis': '两篇论文形成从方法 A 到方法 B 的递进关系。',
             })
@@ -433,6 +435,22 @@ def test_literature_review_rejects_more_than_ten_papers(client):
     ids = [upload(client, text=f'Paper {index} has research evidence. ', name=f'{index}.pdf')['paper_id'] for index in range(11)]
     response = client.post('/api/library/literature-review', json={'paper_ids': ids, 'topic': 'test'})
     assert response.status_code == 422
+
+
+def test_literature_review_separates_real_citation_relations(client):
+    from app import research_extensions
+    base = upload(client, text='Introduction. A base method is described.', name='base.pdf')
+    citing = upload(client, text='References\n[1] Alice. Base Method. 2024.', name='citing.pdf')
+    assert client.patch(f"/api/papers/{base['paper_id']}", json={'title': 'Base Method'}).status_code == 200
+    assert client.patch(f"/api/papers/{citing['paper_id']}", json={'title': 'Optimization Method'}).status_code == 200
+    base_meta = research_extensions.papers._load_paper(uuid.UUID(base['paper_id']))
+    citing_meta = research_extensions.papers._load_paper(uuid.UUID(citing['paper_id']))
+    relations = research_extensions._match_selected_citations([base_meta, citing_meta])
+    assert len(relations) == 1
+    assert relations[0]['from_paper_id'] == citing['paper_id']
+    assert relations[0]['to_paper_id'] == base['paper_id']
+    assert relations[0]['match_basis'] == '题名'
+    assert not research_extensions._reference_title_matches('Base Method', 'Alice. Base Method Extended. 2024.')
 
 
 def test_literature_review_single_paper_skips_cross_paper_synthesis(client, monkeypatch):

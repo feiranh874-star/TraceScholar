@@ -923,7 +923,6 @@
       clearAnswer();
       elements.evidenceResults.innerHTML = '<div class="evidence-empty">论文库已更新，请重新检索。</div>';
       elements.evidenceCount.textContent = "等待检索";
-      ["outlineResult"].forEach(id => { byId(id).textContent = "论文库已更新，请重新生成。"; });
       renderToolPapers();
       renderAll();
       await loadPapers({ quiet: true });
@@ -963,23 +962,6 @@
     root.innerHTML = state.papers.map(p => `<label><input type="checkbox" value="${escapeHtml(p.paper_id)}"${selected.has(p.paper_id) ? " checked" : ""}><span>${escapeHtml(paperTitle(p))}<small>${escapeHtml(p.version_label || "版本未知")} · ${p.page_count} 页</small></span></label>`).join("") || '<p>请先导入研究论文。</p>';
   }
 
-  function toolPaperIds() {
-    const ids = Array.from(byId("toolPaperList").querySelectorAll("input:checked")).map(i => i.value);
-    if (!ids.length || ids.length > 30) throw new Error("请选择 1–30 篇研究论文。");
-    return ids;
-  }
-
-  async function toolRequest(url, body) {
-    const response = await fetch(url, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!response.ok) throw await responseError(response);
-    return response.json();
-  }
-
-  function downloadText(value, name, type = "text/plain") {
-    const url = URL.createObjectURL(new Blob([value], { type }));
-    const link = document.createElement("a"); link.href = url; link.download = name; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
 
   async function runTool(buttonId, outputId, action) {
     const button = byId(buttonId), output = byId(outputId);
@@ -990,19 +972,14 @@
     finally { button.disabled = false; }
   }
 
+  // Compatibility hook for older embedded callers. Active outline actions now
+  // live beside the literature review in workspace.js.
   async function createResearchOutline(generate) {
     if (!validateText("outlineIdea", "outlineError")) return;
-    return runTool(generate ? "draftOutline" : "planOutline", "outlineResult", async output => {
-      const data = await toolRequest("/api/library/outline", { paper_ids: toolPaperIds(), idea: byId("outlineIdea").value.trim(), generate });
-      const evidence = data.draft?.citations || data.evidence;
-      output.innerHTML = `<div class="outline-sections">${data.sections.map(s => `<article><h4>${escapeHtml(s.title)}</h4><p>${escapeHtml(s.guidance)}</p></article>`).join("")}</div>${data.draft?.answer ? `<div class="translation-result">${escapeHtml(data.draft.answer)}</div>` : ""}<details open><summary>真实参考文献（仅所选库内记录）</summary>${data.references.map(r => `<button class="tool-result-card" data-paper-id="${escapeHtml(r.paper_id)}"><strong>[${r.label}] ${escapeHtml(r.title)}</strong><span>${escapeHtml(r.authors.join(", "))}</span><small>${escapeHtml(r.arxiv_id || r.doi || "元数据未报告 DOI/arXiv，不补造")}</small></button>`).join("")}</details><details><summary>查看提纲依据</summary>${evidence.map((e, i) => `<button class="tool-result-card" data-evidence-paper="${escapeHtml(e.source.paper_id)}" data-evidence-page="${e.source.page_start}"><strong>[${escapeHtml(e.citation_id || `E${i + 1}`)}] ${escapeHtml(e.paper_title || e.filename)} · 第 ${e.source.page_start} 页</strong><span>${escapeHtml(e.text)}</span></button>`).join("")}</details><div class="tool-actions"><button class="text-button" id="downloadOutline">下载 Markdown</button><button class="text-button" id="downloadDiagram">下载 Mermaid 流程脚本</button></div>`;
-      byId("downloadDiagram").onclick = () => downloadText(data.mermaid, "research-workflow.mmd");
-      byId("downloadOutline").onclick = () => {
-        const md = `# ${data.idea}\n\n${data.sections.map(s => `## ${s.title}\n\n${s.guidance}`).join("\n\n")}\n\n${data.draft?.answer || ""}\n\n## References\n\n${data.references.map(r => `[${r.label}] ${r.authors.join(", ")}. ${r.title}. ${r.arxiv_id || r.doi || ""}`).join("\n\n")}\n\n## Evidence\n\n${evidence.map((e, i) => `[${e.citation_id || `E${i + 1}`}] ${e.paper_title || e.filename}, page ${e.source.page_start}\n${e.text}`).join("\n\n")}`;
-        downloadText(md, "research-outline.md", "text/markdown");
-      };
-    });
+    const output = byId("outlineResult");
+    if (output) output.textContent = generate ? "请在“综述与核对”中生成写作初稿。" : "请在“综述与核对”中生成研究提纲。";
   }
+
 
   async function buildCsvChart(event) {
     event.preventDefault();
@@ -1020,8 +997,6 @@
   }
 
   function bindEvents() {
-    byId("planOutline").addEventListener("click", () => createResearchOutline(false));
-    byId("draftOutline").addEventListener("click", () => createResearchOutline(true));
     byId("chartForm").addEventListener("submit", buildCsvChart);
     elements.mobileMenu.setAttribute("aria-expanded", "false");
     elements.mobileMenu.addEventListener("click", () => {
@@ -1055,7 +1030,7 @@
       }
     });
     byId("searchMentions").addEventListener("click", () => searchLibraryMentions());
-    [["outlineIdea","outlineError"],["researchQuestion","researchError"]].forEach(([id,error]) => byId(id).addEventListener("input", () => {byId(error).hidden=true;byId(id).removeAttribute("aria-invalid");}));
+    [["researchQuestion","researchError"]].forEach(([id,error]) => byId(id).addEventListener("input", () => {byId(error).hidden=true;byId(id).removeAttribute("aria-invalid");}));
     elements.evidenceResults.addEventListener("click", event => {const button=event.target.closest("[data-mentions-page]");if(button&&!button.disabled)searchLibraryMentions(Number(button.dataset.mentionsPage));});
     elements.researchPaperScope.addEventListener("change", renderResearchScope);
     elements.researchAnswer.addEventListener("click", generateAnswer);

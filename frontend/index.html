@@ -130,7 +130,7 @@
             <div data-tools-catalog></div>
             <section class="panel tools-selection"><h3>本轮研究资料</h3><div id="toolPaperList" class="tool-paper-list"></div><p class="tool-hint">写作提纲最多选 8 篇。基础提纲不调用模型，扩写按接口实际用量计费。</p></section>
             <div class="tool-grid">
-              <section class="panel tool-panel tool-wide"><span class="section-kicker">写作起点</span><h3>有来源的研究提纲</h3><p>先勾选最多 8 篇论文，再写研究想法。先整理章节提纲、参考文献和证据；需要初稿时再点击“扩写”。</p><label>研究想法<textarea id="outlineIdea" aria-describedby="outlineError" rows="3" maxlength="500" placeholder="例如：比较 attention 与图文对比学习在迁移任务中的应用"></textarea></label><p id="outlineError" class="field-error" role="alert" hidden></p><div class="tool-actions"><button id="planOutline" class="secondary-button">整理提纲与真实参考文献</button><button id="draftOutline" class="primary-button">基于证据扩写（调用模型）</button></div><div id="outlineResult" aria-live="polite"></div></section>
+
               <section class="panel tool-panel"><span class="section-kicker">实验数据</span><h3>CSV 图表与图注</h3><p>把你自己的实验数据 CSV 变成图。上传文件后，填写文件中的 X / Y 列名，生成图像、图注和绘图脚本。</p><form id="chartForm"><label>UTF-8 CSV（最多 1 MiB / 1000 行）<input id="chartFile" type="file" accept=".csv,text/csv" required /></label><div class="tool-fields"><label>X 列名<input id="chartX" placeholder="epoch" required maxlength="100" /></label><label>Y 数值列名<input id="chartY" placeholder="accuracy" required maxlength="100" /></label></div><label>图表类型<select id="chartKind"><option value="line">折线图</option><option value="bar">柱状图</option><option value="scatter">散点图</option><option value="radar">雷达图</option><option value="radar3d">三维雷达图</option><option value="scatter3d">三维散点图</option><option value="table">数据表图片（最多40行）</option></select></label><label>Z 数值列（三维图必填）<input id="chartZ" maxlength="100" placeholder="三维图的高度数值列"></label><button class="secondary-button" id="buildChart" type="submit">生成图表与可复现脚本</button></form><div id="chartResult" aria-live="polite"></div></section>
             </div>
           </section>
@@ -140,10 +140,10 @@
 
     <input type="file" id="collectionFileInput" accept="application/pdf,.pdf" multiple hidden />
     <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-    <script src="/assets/classification.js?v=2" defer></script><script src="/assets/tools-nav.js?v=tools-trim-3" defer></script>
+    <script src="/assets/classification.js?v=2" defer></script><script src="/assets/tools-nav.js?v=research-review-5" defer></script>
     <script src="/assets/library-ui.js?v=8" defer></script>
     <script src="/assets/batch-import.js?v=6" defer></script>
-    <script src="/assets/app.js?v=fourth-category-1" defer></script>
+    <script src="/assets/app.js?v=research-review-5" defer></script>
     <script src="/assets/onboarding.js?v=fourth-category-1" defer></script>
   </body>
 </html>

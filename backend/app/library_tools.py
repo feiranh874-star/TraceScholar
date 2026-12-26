@@ -22,7 +22,7 @@ class Selection(BaseModel):
         return ids
 
 class OutlineRequest(Selection):
-    paper_ids: list[uuid.UUID] = Field(min_length=1, max_length=8)
+    paper_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
     idea: str = Field(min_length=3, max_length=500)
     generate: bool = False
 

@@ -15,7 +15,7 @@ function load(query='', replace=()=>{}){
 }
 test('all tools have unique independently addressable pages and real controls',()=>{
  const {api}=load();const ids=api.tools.map(t=>t.id);
- assert.equal(new Set(ids).size,14);
+ assert.equal(new Set(ids).size,13);
  for(const id of ['online','recommend','tracking','code','references','graph']) assert.ok(!ids.includes(id));
  for(const tool of api.tools){
   const html=tool.kind==='home'?home:tool.kind==='page'?fs.readFileSync(__dirname+'/../writing.html','utf8'):workspace;
@@ -35,6 +35,7 @@ test('sidebar keeps a single research-tools entry under research applications',(
   assert.ok(host.innerHTML.includes('研究工具'));
   assert.ok(!host.innerHTML.includes('href="/compare"'));
   assert.ok(!host.innerHTML.includes('论文对比分析'));
+  assert.ok(!host.innerHTML.includes('引用图谱'));
   assert.ok(!host.innerHTML.includes('<details'));
   assert.ok(!host.innerHTML.includes('<summary'));
   assert.ok(!host.innerHTML.includes('target="_blank"'));
@@ -48,12 +49,12 @@ test('all app sidebars place efficiency tools before research applications',()=>
   assert.ok(html.includes('data-tools-navigation'),file);
  }
 });
-test('the full catalog keeps all 14 individual tool links opening separately',()=>{
+test('the full catalog keeps all 13 individual tool links opening separately',()=>{
  const h=load(),host=cell();
  h.document.querySelectorAll=selector=>selector==='[data-tools-catalog]'?[host]:[];
  h.api.mount();
- assert.equal((host.innerHTML.match(/class="tool-catalog-card"/g)||[]).length,14);
- assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,14);
+ assert.equal((host.innerHTML.match(/class="tool-catalog-card"/g)||[]).length,13);
+ assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,13);
  for(const tool of h.api.tools)assert.ok(host.innerHTML.includes('href="'+h.api.href(tool)+'"'));
 });
 test('workspace pages show only their own cards and the required paper controls',()=>{
@@ -83,6 +84,7 @@ test('removed research tools redirect old links to their replacement pages',()=>
   ['?tool=online&query=Graph+Neural+Networks','/discover?mode=exact&query=Graph%20Neural%20Networks'],
   ['?tool=recommend','/?view=library'],
   ['?tool=tracking','/discover'],
+  ['?tool=outline','/workspace?tab=review'],
   ['?tool=code','/?view=library'],
   ['?tool=references','/?view=library'],
   ['?tool=graph','/workspace?tab=review&tool=review'],
@@ -97,7 +99,22 @@ test('paper writing is a standalone tool and the five-step review remains in the
  const {api}=load();
  assert.equal(api.href(api.tools.find(tool=>tool.id==='writing')),'/writing');
  assert.equal(api.tools.find(tool=>tool.id==='review').name,'五步 SOP 文献综述');
- assert.equal(api.tools.find(tool=>tool.id==='outline').name,'研究提纲与初稿');
+ assert.equal(api.tools.find(tool=>tool.id==='review').name,'五步 SOP 文献综述');
+});
+
+
+test('the five-step review contains separated citation evidence and writing actions',()=>{
+ const html=fs.readFileSync(__dirname+'/../workspace.html','utf8');
+ const js=fs.readFileSync(__dirname+'/../assets/workspace.js','utf8');
+ assert.match(html,/id="saveLiteratureReviewNote"/);
+ assert.match(html,/id="planOutline"/);
+ assert.match(html,/id="draftOutline"/);
+ assert.match(html,/不必先生成综述/);
+ assert.match(js,/真实引用关系/);
+ assert.match(js,/AI 推断的技术关系/);
+ assert.match(js,/两端原文依据/);
+ assert.match(js,/literature-path-tree/);
+ assert.ok(!home.includes('id="planOutline"'));
 });
 
 test('the old evidence-search navigation route returns to the paper library',()=>{
