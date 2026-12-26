@@ -30,11 +30,12 @@ test('sidebar exposes research tools directly without a generic catalog or task 
   const h=load(pathname==='/'?'?view=research':'',()=>{},pathname),host=cell();
   h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
   h.api.mount();
-  for(const label of ['证据检索','论文对比分析','文献综述','批量翻译','实验数据绘图'])assert.ok(host.innerHTML.includes(label),label+' is present on '+pathname);
+  for(const label of ['证据检索','论文对比分析','文献综述','论文写作','批量翻译','实验数据绘图'])assert.ok(host.innerHTML.includes(label),label+' is present on '+pathname);
   assert.ok(host.innerHTML.includes('href="/?view=research"'));
   assert.ok(host.innerHTML.includes('href="/compare"'));
   assert.ok(host.innerHTML.includes('href="/workspace?tab=review&tool=review"'));
   assert.ok(host.innerHTML.includes('href="/workspace?tab=translation&tool=translation"'));
+  assert.ok(host.innerHTML.includes('href="/writing"'));
   assert.ok(!host.innerHTML.includes('全局任务中心'));
   assert.equal((host.innerHTML.match(/研究工具/g)||[]).length,0);
   assert.ok(!host.innerHTML.includes('target="_blank"'));

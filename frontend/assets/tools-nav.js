@@ -96,6 +96,7 @@
       {id:'research',label:'证据检索',icon:'◉',href:'/?view=research',active:homePage&&params.get('view')==='research'},
       {id:'compare',label:'论文对比分析',icon:'⇄',href:'/compare',active:path==='/compare'},
       {id:'review',label:'文献综述',icon:'◫',href:'/workspace?tab=review&tool=review',active:path==='/workspace'&&params.get('tool')==='review'},
+      {id:'writing',label:'论文写作',icon:'✍︎',href:'/writing',active:path==='/writing'},
       {id:'translation',label:'批量翻译',icon:'文',href:'/workspace?tab=translation&tool=translation',active:path==='/workspace'&&params.get('tool')==='translation'},
       {id:'chart',label:'实验数据绘图',icon:'▥',href:'/?view=tools&tool=chart',active:homePage&&params.get('tool')==='chart',optional:true},
     ];
