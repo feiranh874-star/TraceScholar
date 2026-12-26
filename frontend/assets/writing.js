@@ -86,11 +86,7 @@
     $('insertCitation').disabled = !paper;
     if (!paper) { const empty = document.createElement('p'); empty.textContent = state.papers.length ? '没有选择论文。' : '先在论文库导入论文。'; card.append(empty); return; }
     const heading = document.createElement('h3'); heading.textContent = paperTitle(paper); card.append(heading);
-    const authors = (paper.authors || []).join(', ') || paper.author || '作者信息未记录';
-    const authorLine = document.createElement('p'); authorLine.textContent = authors; card.append(authorLine);
-    const identifiers = paper.identifiers || {};
-    const detail = [identifiers.doi ? 'DOI ' + identifiers.doi : '', identifiers.arxiv_id ? 'arXiv ' + identifiers.arxiv_id : '', paper.version_label || ''].filter(Boolean).join(' · ');
-    const detailLine = document.createElement('small'); detailLine.textContent = detail || '论文库未记录 DOI 或 arXiv 编号'; card.append(detailLine);
+    const versionLine = document.createElement('small'); versionLine.textContent = paper.version_label || '版本未标注'; card.append(versionLine);
   }
   function referenceRecords() {
     const markers = [...editor.querySelectorAll('.writing-citation[data-paper-id]')];

@@ -29,6 +29,15 @@ test('writing can return to the reader that opened it and has no sticky editor t
  assert.doesNotMatch(css,/\.writing-editor-toolbar\{position:sticky/);
 });
 
+test('selected reference card shows only the paper title and version',()=>{
+ const start=js.indexOf('  function renderSelectedPaper()'),end=js.indexOf('  function referenceRecords()',start);
+ const card={children:[],replaceChildren(){this.children=[];},append(item){this.children.push(item);}};
+ const insertButton={disabled:true};
+ const render=vm.runInNewContext(js.slice(start,end)+'\nrenderSelectedPaper(); ({card,insertButton})',{card,insertButton,state:{papers:[{paper_id:'p1',title:'A Paper',version_label:'v2',authors:['A. Author'],identifiers:{arxiv_id:'1234.5678'}}],selectedId:'p1'},getPaper:id=>({paper_id:'p1',title:'A Paper',version_label:'v2',authors:['A. Author'],identifiers:{arxiv_id:'1234.5678'}}),paperTitle:paper=>paper.title,$:id=>id==='selectedPaperCard'?card:insertButton,document:{createElement:()=>({textContent:''})}});
+ assert.deepEqual(render.card.children.map(item=>item.textContent),['A Paper','v2']);
+ assert.equal(render.insertButton.disabled,false);
+});
+
 test('literature review keeps the evidence-based hierarchical path and removes draft generation',()=>{
  const workspace=fs.readFileSync(path.join(root,'workspace.html'),'utf8');
  const workspaceJs=fs.readFileSync(path.join(root,'assets/workspace.js'),'utf8');
