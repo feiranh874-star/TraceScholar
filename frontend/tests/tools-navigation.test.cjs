@@ -6,16 +6,17 @@ const source=fs.readFileSync(__dirname+'/../assets/tools-nav.js','utf8');
 const home=fs.readFileSync(__dirname+'/../index.html','utf8');
 const workspace=fs.readFileSync(__dirname+'/../workspace.html','utf8');
 function cell(){return {hidden:false,textContent:'',value:'',closest:()=>null,classList:{add(){},toggle(){}}};}
-function load(query=''){
+function load(query='', replace=()=>{}){
  const cells={},cards={},selectionIntro={querySelector:()=>cell()};
  const document={body:cell(),title:'',getElementById:id=>cells[id]||=(cell()),querySelectorAll:()=>[],querySelector:selector=>selector==='[data-sidebar-collapse]'?null:cell()};
  document.body.classList.contains=()=>false;
- const window={};vm.runInNewContext(source,{window,document,location:{search:query,pathname:'/'},URLSearchParams,matchMedia:()=>({matches:false})});
+ const window={};vm.runInNewContext(source,{window,document,location:{search:query,pathname:'/',replace},URLSearchParams,matchMedia:()=>({matches:false})});
  return {api:window.TraceTools,document,cells,cards,selectionIntro};
 }
 test('all tools have unique independently addressable pages and real controls',()=>{
  const {api}=load();const ids=api.tools.map(t=>t.id);
- assert.equal(new Set(ids).size,19);
+ assert.equal(new Set(ids).size,16);
+ for(const id of ['online','recommend','tracking']) assert.ok(!ids.includes(id));
  for(const tool of api.tools){
   const html=tool.kind==='home'?home:workspace;
   assert.ok(html.includes('id="'+tool.control+'"'),tool.id+' control exists');
@@ -25,7 +26,7 @@ test('all tools have unique independently addressable pages and real controls',(
  }
 });
 test('sidebar groups evidence search and comparison under research applications',()=>{
- for(const query of ['', '?view=tools', '?tool=online', '?tool=references']){
+ for(const query of ['', '?view=tools', '?tool=graph', '?tool=references']){
   const h=load(query),host=cell();
   h.document.querySelectorAll=selector=>selector==='[data-tools-navigation]'?[host]:[];
   h.api.mount();
@@ -49,12 +50,12 @@ test('all app sidebars place efficiency tools before research applications',()=>
   assert.ok(html.includes('data-tools-navigation'),file);
  }
 });
-test('the full catalog keeps all 19 individual tool links opening separately',()=>{
+test('the full catalog keeps all 16 individual tool links opening separately',()=>{
  const h=load(),host=cell();
  h.document.querySelectorAll=selector=>selector==='[data-tools-catalog]'?[host]:[];
  h.api.mount();
- assert.equal((host.innerHTML.match(/class="tool-catalog-card"/g)||[]).length,19);
- assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,19);
+ assert.equal((host.innerHTML.match(/class="tool-catalog-card"/g)||[]).length,16);
+ assert.equal((host.innerHTML.match(/target="_blank"/g)||[]).length,16);
  for(const tool of h.api.tools)assert.ok(host.innerHTML.includes('href="'+h.api.href(tool)+'"'));
 });
 test('workspace pages show only their own cards and the required paper controls',()=>{
@@ -77,6 +78,16 @@ test('workspace pages show only their own cards and the required paper controls'
 });
 test('legacy URLs remain unfocused instead of hiding their original controls',()=>{
  const h=load('?tab=discovery');assert.equal(h.api.applyWorkspace(),false);
+});
+
+test('removed paper tools redirect old links to their replacement pages',()=>{
+ for(const [query,destination] of [
+  ['?tool=online&query=Graph+Neural+Networks','/discover?mode=exact&query=Graph%20Neural%20Networks'],
+  ['?tool=recommend','/?view=library'],
+  ['?tool=tracking','/discover']
+ ]){
+  let redirected='';load(query,value=>{redirected=value;});assert.equal(redirected,destination);
+ }
 });
 
 test('sidebar can collapse and expand, restores the preference, and works when storage is unavailable',()=>{

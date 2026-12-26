@@ -19,3 +19,8 @@
 .discover-header,.discover-main{margin-left:var(--sidebar-width)}
 .discover-page.sidebar-is-collapsed .discover-header,.discover-page.sidebar-is-collapsed .discover-main{margin-left:64px}
 @media(max-width:960px){.discover-header,.discover-main,.discover-page.sidebar-is-collapsed .discover-header,.discover-page.sidebar-is-collapsed .discover-main{margin-left:0}.sidebar-page-mobile-menu{position:relative;z-index:36;flex:none}}
+
+.search-modes{display:inline-flex;gap:4px;background:#eff4ef;padding:4px;border-radius:10px;margin-bottom:16px}
+.search-modes button{padding:7px 15px;border-radius:7px;color:#45644f;font-size:14px;background:transparent}
+.search-modes button[aria-pressed=true]{background:#375d49;color:white}
+.discover-page .discover-main{width:auto;max-width:1040px}

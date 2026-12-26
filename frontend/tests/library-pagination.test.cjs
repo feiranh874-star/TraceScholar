@@ -6,7 +6,35 @@ const path = require('node:path');
 const library = fs.readFileSync(path.join(__dirname, '../assets/library-ui.js'), 'utf8');
 const app = fs.readFileSync(path.join(__dirname, '../assets/app.js'), 'utf8');
 const paginate = vm.runInNewContext(library.slice(library.indexOf('  function paginate('), library.indexOf('  const date =')) + '\npaginate');
+const filterSource = app.slice(app.indexOf('  function filteredPapers()'), app.indexOf('  function renderStats()'));
+function filterPapers(rows, query) {
+  return vm.runInNewContext(filterSource + '\nfilteredPapers()', {
+    window: {TraceLibrary: {filter: items => items}}, state: {papers: rows},
+    elements: {librarySearch: {value: query}, searchInput: {value: ''}}, searchQuery: () => query,
+  });
+}
 const papers = n => Array.from({length:n}, (_, i) => ({paper_id:String(i + 1), title:'Paper ' + (i + 1)}));
+
+test('library keyword search ranks title matches above abstract matches and drops misses', () => {
+  const rows = [
+    {paper_id:'abstract', title:'A Study of Models', abstract:'graph neural methods'},
+    {paper_id:'title', title:'Graph Neural Networks', abstract:'A related method'},
+    {paper_id:'partial', title:'Graph retrieval', abstract:''},
+    {paper_id:'miss', title:'Language Translation', abstract:'sequence learning'},
+  ];
+  const result = filterPapers(rows, 'graph neural');
+  assert.deepEqual(Array.from(result, paper => paper.paper_id), ['title','abstract','partial']);
+});
+
+test('library keyword search includes classification keywords, authors and notes', () => {
+  const rows = [
+    {paper_id:'notes', title:'Unrelated', notes:'spatial attention'},
+    {paper_id:'keywords', title:'Unrelated', classification:{keywords:['spatial attention']}},
+    {paper_id:'author', title:'Unrelated', authors:['Ada Lovelace']},
+  ];
+  assert.deepEqual(Array.from(filterPapers(rows, 'spatial attention'), paper => paper.paper_id), ['keywords','notes']);
+  assert.deepEqual(Array.from(filterPapers(rows, 'ada'), paper => paper.paper_id), ['author']);
+});
 
 test('ten-paper pages cover every record once, in the original order', () => {
   const rows = papers(23);

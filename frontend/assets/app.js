@@ -34,6 +34,7 @@
     pageEyebrow: byId("pageEyebrow"),
     pageTitle: byId("pageTitle"),
     searchInput: byId("searchInput"),
+    rankHint: byId("rankHint"),
     librarySearch: byId("librarySearch"),
     apiState: byId("apiState"),
     sidebarPaperCount: byId("sidebarPaperCount"),
@@ -269,11 +270,27 @@
     const query = searchQuery();
     const scoped = window.TraceLibrary.filter(state.papers);
     if (!query) return scoped;
-    return scoped.filter((paper) =>
-      [paper.title, paper.author, paper.filename, paper.notes]
-        .filter(Boolean)
-        .some((value) => String(value).toLocaleLowerCase("zh-CN").includes(query)),
-    );
+    const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+    const phrase = normalize(query);
+    const terms = [...new Set(phrase.split(/[\s,，、;；]+/).filter(Boolean))];
+    if (!terms.length) return [];
+    return scoped.map(paper => {
+      const fields = [
+        [paper.title,10], [paper.classification?.keywords,8], [paper.classification?.categories,7],
+        [paper.author,6], [paper.authors,6], [paper.abstract,4], [paper.notes,3],
+        [paper.filename,2], [paper.doi,9], [paper.arxiv_id,9]
+      ].map(([value,weight]) => [normalize(value),weight]);
+      let hits=0, score=0;
+      for (const term of terms) {
+        const best=Math.max(0,...fields.map(([value,weight])=>value.includes(term)?weight:0));
+        if (best) { hits++; score+=best; }
+      }
+      if (fields[0][0]===phrase) score+=30;
+      if (terms.length>1 && fields[0][0].includes(phrase)) score+=12;
+      return {paper,hits,score};
+    }).filter(row=>row.hits)
+      .sort((a,b)=>b.hits-a.hits || b.score-a.score)
+      .map(row=>row.paper);
   }
 
   function renderStats() {
@@ -327,12 +344,20 @@
   function renderLibrary() {
     const context = window.TraceLibrary.scopeKey() + "\n" + searchQuery();
     if (state.libraryContext !== context) { state.libraryPage = 1; state.libraryContext = context; }
-    if (window.TraceLibrary.render(state.papers)) { elements.libraryPagination.hidden = true; return; }
+    if (window.TraceLibrary.render(state.papers)) {
+      elements.libraryPagination.hidden = true;
+      if (elements.rankHint) { elements.rankHint.hidden = true; elements.rankHint.textContent = ""; }
+      return;
+    }
     const papers = filteredPapers();
     const page = window.TracePaperUI.paginate(papers, state.libraryPage);
     state.libraryPage = page.page;
     renderLibraryPagination(page);
     const hasSearch = Boolean(searchQuery());
+    if (elements.rankHint) {
+      elements.rankHint.hidden = !hasSearch;
+      elements.rankHint.textContent = hasSearch ? papers.length + " 篇 · 相关度从高到低" : "";
+    }
     elements.libraryEmpty.classList.toggle("is-hidden", papers.length > 0);
     elements.libraryTable.closest(".table-wrap").classList.toggle("is-hidden", papers.length === 0);
 
@@ -347,7 +372,7 @@
       if (hasSearch || window.TraceLibrary.hasFolder()) {
         heading.textContent = hasSearch ? "没有找到匹配的论文" : "收藏夹中还没有论文";
         description.hidden = false;
-        description.textContent = hasSearch ? "试试题名、作者、文件名或备注中的其他关键词。" : "点击“上传论文”从本机添加，或用“添加 / 移出论文”收纳库内论文。";
+        description.textContent = hasSearch ? "试试题名、摘要、作者、分类关键词、文件名或备注中的其他关键词。" : "点击“上传论文”从本机添加，或用“添加 / 移出论文”收纳库内论文。";
         action.hidden = !hasSearch;
         action.textContent = "清除搜索";
         action.dataset.clearSearch = "true";
@@ -898,7 +923,7 @@
       clearAnswer();
       elements.evidenceResults.innerHTML = '<div class="evidence-empty">论文库已更新，请重新检索。</div>';
       elements.evidenceCount.textContent = "等待检索";
-      ["graphResult", "recommendResult", "outlineResult"].forEach(id => { byId(id).textContent = "论文库已更新，请重新生成。"; });
+      ["graphResult", "outlineResult"].forEach(id => { byId(id).textContent = "论文库已更新，请重新生成。"; });
       renderToolPapers();
       renderAll();
       await loadPapers({ quiet: true });
@@ -985,14 +1010,6 @@
     });
   }
 
-  async function recommendLocalPapers() {
-    return runTool("recommendPapers", "recommendResult", async output => {
-      const data = await toolRequest(`/api/library/recommendations/${toolPaperIds()[0]}`);
-      output.innerHTML = data.items.map(item => `<button class="tool-result-card" data-paper-id="${escapeHtml(item.paper.paper_id)}"><strong>${escapeHtml(paperTitle(item.paper))}</strong><span>${escapeHtml(item.reason)}</span><small>相似度 ${item.score} · 点开核对论文</small></button>`).join("") || '<p>没有找到可推荐的其他研究工作。请补充论文题名与摘要，或导入相关论文。</p>';
-      output.insertAdjacentHTML("beforeend", `<p class="tool-hint">${escapeHtml(data.method)}</p>`);
-    });
-  }
-
   async function createResearchOutline(generate) {
     if (!validateText("outlineIdea", "outlineError")) return;
     return runTool(generate ? "draftOutline" : "planOutline", "outlineResult", async output => {
@@ -1005,33 +1022,6 @@
         downloadText(md, "research-outline.md", "text/markdown");
       };
     });
-  }
-
-  async function searchArxiv() {
-    if (!validateText("arxivQuery", "arxivError")) return;
-    return runTool("searchArxiv", "arxivResult", async output => {
-      const data = await toolRequest("/api/library/search", { query: byId("arxivQuery").value.trim() });
-      output.innerHTML = data.items.length ? `<p class="tool-hint">${escapeHtml(data.notice)}</p>` + data.items.map(item => `<article class="tool-result-card"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.authors.join(", "))}</small><span>${escapeHtml(item.summary)}</span><div class="tool-actions"><a class="secondary-button external-paper-button" href="https://arxiv.org/abs/${encodeURIComponent(item.arxiv_id)}" target="_blank" rel="noopener">查看 arXiv</a><button class="secondary-button" data-import-arxiv="${escapeHtml(item.arxiv_id)}">确认导入 ${escapeHtml(item.arxiv_id)}</button></div></article>`).join("") : `<p>${escapeHtml(data.search_mode === 'identifier' ? data.notice : '暂未检索到相关论文。可尝试题名中的几个核心词；未找到不代表论文不存在。')}</p>`;
-    });
-  }
-
-  async function importArxiv(button) {
-    const identifier = button.dataset.importArxiv;
-    button.disabled = true; button.textContent = "正在导入…";
-    try {
-      const response = await fetch("/api/library/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arxiv_id: identifier, conflict_action: "ask" }) });
-      if (response.status === 409) {
-        const result = await response.json();
-        if (result.conflict) { button.textContent = "已有关联版本，请手动下载后选择保留／替换"; return; }
-        throw new Error(result.detail || "关联论文状态已变化，请重试。");
-      }
-      if (!response.ok) throw await responseError(response);
-      const paper = await response.json(); await loadPapers({ quiet: true });
-      button.textContent = paper.duplicate ? "库中已有此文件" : "已导入，点击查看";
-      button.onclick = () => openPaper(paper.paper_id, button);
-      delete button.dataset.importArxiv;
-    } catch (error) { button.textContent = "重试导入"; showToast(friendlyError(error, "导入失败。"), "error"); }
-    finally { button.disabled = false; }
   }
 
   async function buildCsvChart(event) {
@@ -1051,10 +1041,8 @@
 
   function bindEvents() {
     byId("buildGraph").addEventListener("click", buildCitationGraph);
-    byId("recommendPapers").addEventListener("click", recommendLocalPapers);
     byId("planOutline").addEventListener("click", () => createResearchOutline(false));
     byId("draftOutline").addEventListener("click", () => createResearchOutline(true));
-    byId("searchArxiv").addEventListener("click", searchArxiv);
     byId("chartForm").addEventListener("submit", buildCsvChart);
     elements.mobileMenu.setAttribute("aria-expanded", "false");
     elements.mobileMenu.addEventListener("click", () => {
@@ -1088,7 +1076,7 @@
       }
     });
     byId("searchMentions").addEventListener("click", () => searchLibraryMentions());
-    [["arxivQuery","arxivError"],["outlineIdea","outlineError"],["researchQuestion","researchError"]].forEach(([id,error]) => byId(id).addEventListener("input", () => {byId(error).hidden=true;byId(id).removeAttribute("aria-invalid");}));
+    [["outlineIdea","outlineError"],["researchQuestion","researchError"]].forEach(([id,error]) => byId(id).addEventListener("input", () => {byId(error).hidden=true;byId(id).removeAttribute("aria-invalid");}));
     elements.evidenceResults.addEventListener("click", event => {const button=event.target.closest("[data-mentions-page]");if(button&&!button.disabled)searchLibraryMentions(Number(button.dataset.mentionsPage));});
     elements.researchPaperScope.addEventListener("change", renderResearchScope);
     elements.researchAnswer.addEventListener("click", generateAnswer);
@@ -1131,8 +1119,6 @@
       }
       const deleteButton = event.target.closest("[data-delete-paper]");
       if (deleteButton) { deletePaper(deleteButton.dataset.deletePaper); return; }
-      const importButton = event.target.closest("[data-import-arxiv]");
-      if (importButton) importArxiv(importButton);
       if (event.target.closest("[data-go-import]")) {
         setImportCollection(null);
         navigateTo("import");

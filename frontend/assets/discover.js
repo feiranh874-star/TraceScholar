@@ -67,7 +67,7 @@
       '<p class="discover-summary">' + esc(summary || '暂无摘要') + '</p>' +
       status +
       (paper.journal_ref ? '<p class="discover-meta">出版信息线索：' + esc(paper.journal_ref) + '</p>' : '') +
-      '<div class="discover-actions"><a href="' + esc(paper.url) + '" target="_blank" rel="noopener">查看 arXiv 摘要 ↗</a>' +
+      '<div class="discover-actions"><a href="' + esc(paper.url || 'https://arxiv.org/abs/'+encodeURIComponent(paper.arxiv_id)) + '" target="_blank" rel="noopener">查看 arXiv 摘要 ↗</a>' +
       '<button class="primary-button" data-import="' + index + '">下载并导入</button>' +
       '<button type="button" class="secondary-button summary-translate-button" data-summary-translate="' + index + '"' + disabled + '>' + label + '</button></div>' +
       '<p class="import-status" data-status="' + index + '"></p></article>';
@@ -91,7 +91,7 @@
       '<p class="discover-notice">这些是书目搜索结果，不会下载全文。按 DOI 或出版平台入口查找，访问全文可能需要机构权限。</p>';
     for (const paper of other) {
       const link = /^https:\/\//i.test(paper.url || '') ?
-        '<a href="' + esc(paper.url) + '" target="_blank" rel="noopener">打开出版信息 ↗</a>' : '';
+        '<a href="' + esc(paper.url || 'https://arxiv.org/abs/'+encodeURIComponent(paper.arxiv_id)) + '" target="_blank" rel="noopener">打开出版信息 ↗</a>' : '';
       const venueBadge = paper.venue_badge?.label ?
         '<span class="discover-venue-badge" title="根据出版信息线索匹配到 CCF-A 目录，具体收录状态请以正式记录为准。">' + esc(paper.venue_badge.label) + '</span>' : '';
       const published = String(paper.year || '');
@@ -178,19 +178,47 @@
     }
   }
 
+  const input = $('instruction');
+  const topicHint = input.placeholder;
+  function selectMode(exact) {
+    $('exactMode').setAttribute('aria-pressed', String(exact));
+    $('topicMode').setAttribute('aria-pressed', String(!exact));
+    $('queryLabel').textContent = exact ? '输入英文题名、arXiv 编号或链接' : '告诉助手你想找什么';
+    input.placeholder = exact ? '例如 Attention Is All You Need 或 1706.03762' : topicHint;
+    $('searchStatus').textContent = '';
+    $('results').replaceChildren();
+  }
+  $('exactMode').onclick = () => selectMode(true);
+  $('topicMode').onclick = () => selectMode(false);
+  selectMode(new URLSearchParams(location.search).get('mode') === 'exact');
+  input.value = new URLSearchParams(location.search).get('query') || '';
+
   $('searchButton').onclick = async () => {
     const instruction = $('instruction').value.trim();
     if (!instruction) {
-      $('searchStatus').textContent = '请输入研究主题';
+      $('searchStatus').textContent = '输入不能为空';
       return;
     }
+    const identifier = /^(?:https?:\/\/(?:www\.)?arxiv\.org\/|arxiv:\s*|\d{4}\.\d{4,5}(?:v\d+)?$)/i.test(instruction);
+    if (identifier && $('exactMode').getAttribute('aria-pressed') !== 'true') selectMode(true);
+    const exact = $('exactMode').getAttribute('aria-pressed') === 'true' || identifier;
+    if (exact && instruction.length > 180) {
+      $('searchStatus').textContent = '精准查找最多输入 180 个字符，请缩短题名或使用编号。';
+      return;
+    }
+    $('topicMode').disabled = $('exactMode').disabled = true;
     $('searchButton').disabled = true;
     $('searchStatus').textContent = '正在整理检索词并查询公开书目…';
     $('results').replaceChildren();
     summaryState.clear();
     batchIndex = 0;
     try {
-      searchData = await api('/api/library/research-search', { instruction });
+      if (exact) {
+        const result = await api('/api/library/search', {query:instruction});
+        searchData = {notice:result.notice, search_terms:instruction, arxiv_items:result.items, other_items:[]};
+      } else {
+        searchData = await api('/api/library/research-search', { instruction });
+      }
       arxiv = searchData.arxiv_items || [];
       other = searchData.other_items || [];
       renderResults();
@@ -198,7 +226,7 @@
     } catch (error) {
       $('searchStatus').textContent = error.message;
     } finally {
-      $('searchButton').disabled = false;
+      $('topicMode').disabled = $('exactMode').disabled = $('searchButton').disabled = false;
     }
   };
 

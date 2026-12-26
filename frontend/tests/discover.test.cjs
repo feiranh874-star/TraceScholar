@@ -39,3 +39,11 @@ test('each arXiv abstract has an in-place translation toggle', () => {
   assert.match(css, /\.summary-translate-button/);
   assert.match(css, /\.discover-summary/);
 });
+
+test('paper discovery supports topic search and exact arXiv title or identifier lookup', () => {
+  assert.match(html, /id="topicMode"/);
+  assert.match(html, /id="exactMode"/);
+  assert.match(script, /api\('\/api\/library\/research-search'/);
+  assert.match(script, /api\('\/api\/library\/search'/);
+  assert.match(script, /new URLSearchParams\(location\.search\)\.get\('query'\)/);
+});
