@@ -298,6 +298,13 @@
       const destination='/writing?'+query.toString();
       if(topWindow!==window.self)topWindow.location.assign(destination);else location.assign(destination);
     });
+    el('openParallelNotes').addEventListener('click',()=>{
+      const topWindow=window.top;
+      const returnPath=topWindow!==window.self?topWindow.location.pathname+topWindow.location.search:location.pathname+location.search;
+      const query=new URLSearchParams({mode:'note-paper',paper:paperId,page:String(state.page),return:returnPath});
+      const destination='/workbench?'+query.toString();
+      if(topWindow!==window.self)topWindow.location.assign(destination);else location.assign(destination);
+    });
     el('collectWritingMaterial').addEventListener('mousedown',event=>event.preventDefault());
     el('collectWritingMaterial').addEventListener('click',openWritingMaterialDialog);
     el('cancelWritingMaterial').addEventListener('click',()=>el('writingMaterialDialog').close());

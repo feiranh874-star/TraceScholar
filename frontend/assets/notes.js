@@ -629,6 +629,20 @@
     }
   });
   $('newNote').onclick = createNote;
+  $('openNoteWorkbench').onclick = async () => {
+    try {
+      if (!currentId) await createNote();
+      await flushSave();
+      const query = new URLSearchParams({
+        mode: 'note-paper',
+        note: currentId,
+        return: '/notes?id=' + encodeURIComponent(currentId),
+      });
+      location.assign('/workbench?' + query);
+    } catch {
+      $('saveState').textContent = '笔记保存失败，暂时无法打开并排工作区';
+    }
+  };
   const exportToggle = $('exportMenuToggle'), exportMenu = $('noteExportMenu');
   exportToggle.onclick = () => {
     const open = exportMenu.hidden;

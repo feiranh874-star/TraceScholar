@@ -35,6 +35,16 @@ test('clicking a saved paper link opens an in-context split workspace and saves 
   assert.doesNotMatch(source.slice(source.indexOf('function appendLink('), source.indexOf('async function renderPaperChoices()')), /anchor\.target\s*=/);
 });
 
+test('notes page has a direct entry to the side-by-side paper and notes workspace', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../notes.html'), 'utf8');
+  assert.match(page, /id="openNoteWorkbench"[^>]*>边看论文边记笔记/);
+  const handler = source.slice(source.indexOf("$('openNoteWorkbench').onclick"), source.indexOf("const exportToggle", source.indexOf("$('openNoteWorkbench').onclick")));
+  assert.match(handler, /await flushSave\(\)/);
+  assert.match(handler, /mode: 'note-paper'/);
+  assert.match(handler, /note: currentId/);
+  assert.match(handler, /location\.assign\('\/workbench\?'/);
+});
+
 test('reader writing action opens the writing workspace at the current paper page', () => {
   const reader = fs.readFileSync(path.join(__dirname, '../assets/reader.js'), 'utf8');
   const workbench = fs.readFileSync(path.join(__dirname, '../assets/workbench.js'), 'utf8');
@@ -50,6 +60,16 @@ test('reader writing action opens the writing workspace at the current paper pag
   assert.match(workbench, /saved\.layoutVersion===2\?saved\.left:requestedMode==='note-paper'\?saved\.right:saved\.left/);
   assert.match(workbench, /layoutVersion:2/);
   assert.match(page, /class="wb-header-controls"/);
+});
+
+test('reader has a separate action to open the split paper and notes workspace', () => {
+  const reader = fs.readFileSync(path.join(__dirname, '../assets/reader.js'), 'utf8');
+  const page = fs.readFileSync(path.join(__dirname, '../reader.html'), 'utf8');
+  const header = page.slice(page.indexOf('<header class="reader-header">'), page.indexOf('</header>'));
+  assert.match(header, /id="openParallelNotes"[^>]*>边看边记/);
+  assert.match(reader, /el\('openParallelNotes'\)\.addEventListener\('click'/);
+  assert.match(reader, /mode:'note-paper',paper:paperId,page:String\(state\.page\),return:returnPath/);
+  assert.match(reader, /const destination='\/workbench\?'/);
 });
 
 test('closing or changing the reading layout waits for note autosave', () => {
