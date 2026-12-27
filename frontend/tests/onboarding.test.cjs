@@ -40,7 +40,7 @@ test('sidebar typography and interface accents use the sage theme', () => {
   assert.match(theme, /--primary:\s*#5b806b/);
   assert.match(theme, /\.nav-item\s*\{\s*font-size:15\.5px/);
   assert.match(theme, /\.nav-section-label[^}]*font-size:14px/);
-  assert.match(theme, /linear-gradient\(125deg,#345c47/);
+  assert.match(theme, /linear-gradient\(125deg,var\(--primary-deep\)/);
 });
 
 test('import, library and notes controls share the green palette and compact labels', () => {
